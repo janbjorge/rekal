@@ -1,4 +1,4 @@
-"""SqliteDatabase — holds the aiosqlite connection and ALL query methods."""
+"""SqliteDatabase: holds the aiosqlite connection and ALL query methods."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     from rekal.embeddings import EmbeddingFunc
 
-# SQLite parameter types — the union of all types sqlite3 accepts as bind values.
+# SQLite parameter types: the union of all types sqlite3 accepts as bind values.
 SqlParam = str | int | float | bytes | None
 
 SCHEMA = """\
@@ -86,13 +86,13 @@ async def migrate_to_minimal(db: aiosqlite.Connection) -> None:
     """Rebuild a pre-minimal DB into the minimal schema, preserving content.
 
     Detection is by shape: an existing ``memories`` table that still has the
-    old ``memory_type`` column. Idempotent — a migrated or fresh DB is a
+    old ``memory_type`` column. Idempotent: a migrated or fresh DB is a
     no-op. What carries over: durable, non-superseded rows (id, content,
     project, tags, timestamps) and their embeddings in ``memory_vec``
     (no re-embed). What is dropped, deliberately:
 
     - superseded rows: their exclusion lived in ``memory_links``, which goes
-      away — carrying them would resurrect stale knowledge in search
+      away, and carrying them would resurrect stale knowledge in search
     - scratch-tier rows: ephemeral by contract
     - conversations, links, conflicts, per-project config: structure that
       never earned its token cost
@@ -183,7 +183,7 @@ async def init_readonly_connection(db: aiosqlite.Connection) -> None:
     A frozen benchmark seed DB (chmod 0444) or any ``REKAL_READONLY=1``
     session must be able to search without a single write. Old-schema DBs
     open in a degraded mode (superseded rows may resurface in search since
-    ``memory_links`` exclusion never ran) — acceptable for recall, and the
+    ``memory_links`` exclusion never ran), which is acceptable for recall; the
     benchmark re-learns its seed DBs under the current schema anyway.
     """
     db.row_factory = aiosqlite.Row
@@ -364,7 +364,7 @@ class SqliteDatabase:
         """
         embedding = self.embed(query)
 
-        # Vector search — candidate IDs + distances.
+        # Vector search: candidate IDs + distances.
         vec_rows: dict[str, float] = {}
         async with self.db.execute(
             """
@@ -378,7 +378,7 @@ class SqliteDatabase:
             async for row in cursor:
                 vec_rows[row["id"]] = row["distance"]
 
-        # FTS search — candidate IDs + BM25 scores.
+        # FTS search: candidate IDs + BM25 scores.
         fts_query = quote_fts(query)
         fts_rows: dict[str, float] = {}
         if fts_query:
@@ -396,7 +396,8 @@ class SqliteDatabase:
                 async for row in cursor:
                     fts_rows[row["id"]] = row["fts_rank"]
 
-        # Merge candidates and fetch full rows — filter in Python, no dynamic SQL
+        # Merge candidates and fetch full rows; filtering happens in Python
+        # instead of dynamic SQL.
         candidate_ids = set(vec_rows.keys()) | set(fts_rows.keys())
         if not candidate_ids:
             return []

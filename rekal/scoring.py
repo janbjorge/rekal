@@ -20,7 +20,7 @@ def resolve_weights(file_config: dict[str, float] | None = None) -> ScoringWeigh
 
     Resolution is per-key: a config file setting only ``w_fts`` keeps the
     defaults for everything else. The tool surface exposes no weight
-    parameters — tuning is a config concern, not an agent decision.
+    parameters; tuning is a config concern, not an agent decision.
     """
     return ScoringWeights.model_validate(file_config or {})
 

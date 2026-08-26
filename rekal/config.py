@@ -22,7 +22,7 @@ def resolve_readonly(db_path: str) -> bool:
     """Whether *db_path* must be opened read-only.
 
     True when ``REKAL_READONLY=1`` (measured benchmark runs) or when the file
-    exists but is not writable (e.g. a frozen seed DB) — in both cases a
+    exists but is not writable (e.g. a frozen seed DB); in both cases a
     read-write open would fail or mutate a file that must stay fixed.
     """
     if os.environ.get("REKAL_READONLY") == "1":
