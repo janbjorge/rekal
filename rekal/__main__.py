@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
+import subprocess
 import sys
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -386,6 +388,61 @@ def hook_user_prompt_submit(ctx: typer.Context) -> None:
     )
     if payload:
         emit(payload)
+
+
+def read_transcript_path() -> str | None:
+    try:
+        data = json.load(sys.stdin)
+    except (json.JSONDecodeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    path = data.get("transcript_path")
+    return path if isinstance(path, str) and path else None
+
+
+@hook_app.command("session-end", help="SessionEnd: persist durable memories via headless claude.")
+def hook_session_end(
+    claude_bin: Annotated[
+        str, typer.Option(help="Claude Code binary to run the save with")
+    ] = "claude",
+) -> None:
+    """Spawn a detached headless ``claude -p`` that runs the rekal-save
+    procedure over the ended session's transcript.
+
+    Agent-type SessionEnd hooks fail in Claude Code ("Agent stop hooks are not
+    yet supported outside REPL" — the REPL is already tearing down when the
+    event fires), so the save runs out-of-process instead. Fire-and-forget:
+    session exit must never hang or error on this backstop, so every failure
+    path (guard env, no transcript, no binary) returns silently and the child
+    is never waited on.
+    """
+    if os.environ.get("REKAL_SESSION_END_SAVE"):
+        return  # we ARE the headless save — its own SessionEnd must not recurse
+    transcript = read_transcript_path()
+    if transcript is None or not Path(transcript).exists():
+        return
+    executable = shutil.which(claude_bin)
+    if executable is None:
+        return
+    subprocess.Popen(
+        [
+            executable,
+            "-p",
+            hooks.session_end_prompt(transcript),
+            "--allowedTools",
+            "Read,mcp__rekal__memory_build_context,mcp__rekal__memory_store",
+            # Extraction is a short bounded task; the cap keeps a confused
+            # headless run from burning tokens unattended.
+            "--max-turns",
+            "25",
+        ],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        env={**os.environ, "REKAL_SESSION_END_SAVE": "1"},
+    )
 
 
 @hook_app.command("block-memory-writes", help="PreToolUse(Edit|Write): deny memory-file writes.")

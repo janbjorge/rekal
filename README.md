@@ -94,7 +94,7 @@ claude plugin install rekal-skills@rekal
 | session-start | `SessionStart` | `rekal hook session-start` injects a directive that memory lives only in rekal. It deliberately injects no memories: with no prompt yet there is nothing to match against, and recency-ordered recall was usually the wrong topic |
 | user-prompt-submit | `UserPromptSubmit` | `rekal hook user-prompt-submit` recalls memories matching the submitted prompt (hybrid search, in-process) and injects the top matches under `## rekal memory`, so recall re-anchors to what you just asked on every turn |
 | pre-compact | `PreCompact` (auto) | Runs a subagent that saves durable facts to rekal before context is compacted, so nothing is lost to summarization |
-| session-end | `SessionEnd` | Runs a subagent that saves durable facts to rekal when the session ends |
+| session-end | `SessionEnd` | `rekal hook session-end` spawns a detached headless `claude -p` that saves durable facts to rekal when the session ends (agent hooks cannot run at SessionEnd — the REPL is already tearing down) |
 | block-memory-writes | `PreToolUse` on Edit/Write | Denies writes to flat-file memory (MEMORY.md/.txt, memories.*) with a reason redirecting to rekal tools |
 | redirect-memory-reads | `PreToolUse` on Read | Denies reads of flat-file memory and tells the agent to call `memory_build_context` instead, so a missing file no longer reads as "no memory exists" |
 
@@ -398,7 +398,8 @@ Plugin (hooks + skills)
   ├── hooks/hooks.json    ← wires each event to `uv run … rekal hook <event>`
   │       SessionStart          → rekal hook session-start        (inject directive only)
   │       UserPromptSubmit      → rekal hook user-prompt-submit   (inject query recall + directive)
-  │       PreCompact / SessionEnd → agent hooks that auto-persist durable facts
+  │       PreCompact (auto)     → agent hook that auto-persists durable facts
+  │       SessionEnd            → rekal hook session-end (detached headless `claude -p` save)
   │       PreToolUse Edit|Write → rekal hook block-memory-writes  (redirect MEMORY.md writes)
   │       PreToolUse Read       → rekal hook redirect-memory-reads (redirect MEMORY.md reads)
   │   (handler logic lives in rekal/hooks.py + rekal/__main__.py, not standalone scripts)
