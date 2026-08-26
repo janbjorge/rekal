@@ -58,7 +58,7 @@ async def open_db(db_path: str) -> AsyncIterator[SqliteDatabase]:
         yield db
 
 
-async def run_serve() -> None:  # pragma: no cover — interactive stdio server
+async def run_serve() -> None:  # pragma: no cover (interactive stdio server)
     from rekal.adapters.mcp_adapter import create_server
 
     await create_server().run_stdio_async()
@@ -148,7 +148,7 @@ def render_recall(
 async def recall_memories(
     db_path: str, *, project: str | None, query: str | None, limit: int, readonly: bool
 ) -> list[MemoryResult]:
-    """Fetch memories for recall. A missing DB yields ``[]`` — recall never
+    """Fetch memories for recall. A missing DB yields ``[]``; recall never
     treats an absent DB as an error, unlike health/export.
 
     ``readonly`` is resolved ONCE by the caller and used for both the DB open
@@ -163,7 +163,7 @@ async def recall_memories(
         if query:
             # Query path embeds the query and runs hybrid search directly.
             # min_score keeps low-signal hits out of every prompt;
-            # min_relevance is the injection gate — when the best match is
+            # min_relevance is the injection gate: when the best match is
             # weak, injecting NOTHING (the turn degrades to cold) beats
             # injecting a tangential brief that sends the model on extra
             # verification work.
@@ -257,7 +257,7 @@ def root(
 
 
 @app.command(help="Run the stdio MCP server (what Claude Code connects to)")
-def mcp() -> None:  # pragma: no cover — interactive stdio server
+def mcp() -> None:  # pragma: no cover (interactive stdio server)
     asyncio.run(run_serve())
 
 
@@ -363,7 +363,7 @@ def deny_if_memory_file(reason: str) -> None:
 @hook_app.command("session-start", help="SessionStart: inject the memory directive.")
 def hook_session_start(ctx: typer.Context) -> None:
     # Deliberately no recall here: recency-ordered, query-less injection is
-    # mostly the wrong topic in a multi-subsystem DB — measured cost with no
+    # mostly the wrong topic in a multi-subsystem DB, a measured cost with no
     # measured benefit. Recall is query-matched, at UserPromptSubmit only.
     from rekal.config import resolve_readonly
 
@@ -411,14 +411,14 @@ def hook_session_end(
     procedure over the ended session's transcript.
 
     Agent-type SessionEnd hooks fail in Claude Code ("Agent stop hooks are not
-    yet supported outside REPL" — the REPL is already tearing down when the
+    yet supported outside REPL"; the REPL is already tearing down when the
     event fires), so the save runs out-of-process instead. Fire-and-forget:
     session exit must never hang or error on this backstop, so every failure
     path (guard env, no transcript, no binary) returns silently and the child
     is never waited on.
     """
     if os.environ.get("REKAL_SESSION_END_SAVE"):
-        return  # we ARE the headless save — its own SessionEnd must not recurse
+        return  # we ARE the headless save; its own SessionEnd must not recurse
     transcript = read_transcript_path()
     if transcript is None or not Path(transcript).exists():
         return

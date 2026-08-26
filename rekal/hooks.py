@@ -3,7 +3,7 @@
 The handlers are thin ``rekal hook <event>`` subcommands in ``rekal.__main__``:
 they read the hook JSON from stdin (when relevant) and print a payload to
 stdout. This module holds the stdlib-only logic and the fixed text so nothing
-here drags in the embedding/sqlite imports — the PreToolUse hooks (which fire
+here drags in the embedding/sqlite imports; the PreToolUse hooks (which fire
 on every Read/Edit/Write) must stay light.
 """
 
@@ -17,9 +17,9 @@ MEMORY_STEMS = frozenset(("memory", "memories"))
 MEMORY_SUFFIXES = frozenset((".md", ".txt"))
 
 # A tail directive follows the recalled memory block. SessionStart runs once
-# (verbose); UserPromptSubmit runs every turn (terse — its token cost is paid
-# repeatedly). Each has a readonly variant: a read-only session must never be
-# told to store (the tool is not registered — every attempt would burn a
+# (verbose); UserPromptSubmit runs every turn (terse, since its token cost is
+# paid repeatedly). Each has a readonly variant: a read-only session must never
+# be told to store (the tool is not registered, so every attempt would burn a
 # turn), and when nothing was recalled the readonly payload is empty so the
 # hook injects zero bytes.
 SESSION_START_DIRECTIVE = (
@@ -53,7 +53,7 @@ PROMPT_SUBMIT_DIRECTIVE_READONLY = ""
 
 
 def directive(event: str, *, readonly: bool) -> str:
-    """The directive text for a hook event — variant selection lives with the
+    """The directive text for a hook event. Variant selection lives with the
     variants, so a new directive-bearing event can't fork the readonly branch
     somewhere else."""
     variants = {
@@ -100,7 +100,7 @@ REDIRECT_READ_REASON = (
 
 def is_memory_file(path: str) -> bool:
     # A posix parser mangles Windows paths (treats "C:\foo\bar" as one segment)
-    # and vice versa — check both so we catch either convention.
+    # and vice versa, so check both to catch either convention.
     return any(
         cls(path).suffix.lower() in MEMORY_SUFFIXES and cls(path).stem.lower() in MEMORY_STEMS
         for cls in (PurePosixPath, PureWindowsPath)
@@ -110,7 +110,7 @@ def is_memory_file(path: str) -> bool:
 def context_payload(event: str, directive: str, memory: str | None = None) -> dict[str, object]:
     """Payload injecting recalled ``memory`` (when present) then ``directive``.
 
-    Nothing to inject (no memory, empty directive) returns ``{}`` — Claude
+    Nothing to inject (no memory, empty directive) returns ``{}``; Claude
     Code treats it as a no-op, so a readonly turn with no matching memories
     costs zero context bytes.
     """
@@ -130,7 +130,7 @@ def deny_payload(reason: str) -> dict[str, object]:
 
     Exit 0 + a structured ``permissionDecision: "deny"`` is the documented way
     to surface ``permissionDecisionReason`` to the model (unlike an exit-2
-    stderr block, which is user-facing) — so the model reads the reason and
+    stderr block, which is user-facing), so the model reads the reason and
     calls rekal instead of hitting a dead end.
     """
     return {

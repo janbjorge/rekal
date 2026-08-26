@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
     """Open the DB for the server's lifetime; never fail the server on a bad DB.
 
-    A lifespan crash is invisible to the model — every tool call just errors
+    A lifespan crash is invisible to the model: every tool call just errors
     with no explanation. Degrading to ``db=None`` (tools answer "unavailable")
     keeps the session alive and the failure visible.
     """
@@ -94,7 +94,7 @@ def create_server() -> MCPServer[AppContext]:
     """Build the MCPServer with the tool surface for this process.
 
     ``REKAL_READONLY=1`` registers recall only and swaps in instructions with
-    no store nudges — e.g. for measured benchmark runs, where a store attempt
+    no store nudges, e.g. for measured benchmark runs, where a store attempt
     would burn a turn just to be denied.
     """
     readonly = os.environ.get("REKAL_READONLY") == "1"
