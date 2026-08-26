@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -170,6 +171,130 @@ def test_user_prompt_directive_when_no_prompt(stdin: str) -> None:
         ctx = injected_context(result, "UserPromptSubmit")
         assert "SHOULD-NOT-APPEAR" not in ctx
         assert "rekal" in ctx
+
+
+# --- SessionEnd headless-save command --------------------------------------
+
+
+def make_claude_stub(tmp: Path) -> tuple[Path, Path, Path]:
+    """A fake `claude` binary recording its argv and guard env to files.
+
+    The hook spawns it detached, so tests observe the spawn through these
+    files rather than the process — no mocking of subprocess needed.
+    """
+    args_file = tmp / "record.args"
+    env_file = tmp / "record.env"
+    stub = tmp / "claude"
+    stub.write_text(
+        "#!/bin/sh\n"
+        f'printf \'%s\\n\' "$@" > "{args_file}"\n'
+        f'printf \'%s\' "$REKAL_SESSION_END_SAVE" > "{env_file}"\n'
+    )
+    stub.chmod(0o755)
+    return stub, args_file, env_file
+
+
+def wait_for(path: Path, timeout: float = 5.0) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.exists():
+            return
+        time.sleep(0.01)
+    raise AssertionError(f"{path} never appeared")
+
+
+def session_end_payload(transcript: Path) -> str:
+    return json.dumps({"transcript_path": str(transcript)})
+
+
+def test_session_end_spawns_headless_save() -> None:
+    with tempfile.TemporaryDirectory() as tmp_str:
+        tmp = Path(tmp_str)
+        stub, args_file, env_file = make_claude_stub(tmp)
+        transcript = tmp / "transcript.jsonl"
+        transcript.write_text("{}")
+
+        result = runner.invoke(
+            app,
+            ["hook", "session-end", "--claude-bin", str(stub)],
+            input=session_end_payload(transcript),
+        )
+        assert result.exit_code == 0
+        assert result.stdout.strip() == ""  # nothing injected, nothing printed
+
+        wait_for(args_file)
+        wait_for(env_file)
+        argv = args_file.read_text().splitlines()
+        assert argv[0] == "-p"
+        assert str(transcript) in argv[1]  # prompt names the transcript
+        assert "rekal-save" in argv[1]
+        assert "--allowedTools" in argv
+        assert env_file.read_text() == "1"  # child carries the recursion guard
+
+
+def test_session_end_recursion_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The headless save's own SessionEnd must not spawn another save.
+    monkeypatch.setenv("REKAL_SESSION_END_SAVE", "1")
+    with tempfile.TemporaryDirectory() as tmp_str:
+        tmp = Path(tmp_str)
+        stub, args_file, _ = make_claude_stub(tmp)
+        transcript = tmp / "transcript.jsonl"
+        transcript.write_text("{}")
+
+        result = runner.invoke(
+            app,
+            ["hook", "session-end", "--claude-bin", str(stub)],
+            input=session_end_payload(transcript),
+        )
+        assert result.exit_code == 0
+        time.sleep(0.2)
+        assert not args_file.exists()
+
+
+@pytest.mark.parametrize(
+    "stdin",
+    ["", "{}", "[]", "not json", '{"transcript_path": ""}', '{"transcript_path": 7}'],
+)
+def test_session_end_no_usable_transcript(stdin: str) -> None:
+    with tempfile.TemporaryDirectory() as tmp_str:
+        tmp = Path(tmp_str)
+        stub, args_file, _ = make_claude_stub(tmp)
+
+        result = runner.invoke(
+            app, ["hook", "session-end", "--claude-bin", str(stub)], input=stdin
+        )
+        assert result.exit_code == 0
+        time.sleep(0.2)
+        assert not args_file.exists()
+
+
+def test_session_end_missing_transcript_file() -> None:
+    with tempfile.TemporaryDirectory() as tmp_str:
+        tmp = Path(tmp_str)
+        stub, args_file, _ = make_claude_stub(tmp)
+
+        result = runner.invoke(
+            app,
+            ["hook", "session-end", "--claude-bin", str(stub)],
+            input=session_end_payload(tmp / "gone.jsonl"),
+        )
+        assert result.exit_code == 0
+        time.sleep(0.2)
+        assert not args_file.exists()
+
+
+def test_session_end_claude_binary_not_found() -> None:
+    # No claude on PATH → exit 0 silently; session exit must never break.
+    with tempfile.TemporaryDirectory() as tmp_str:
+        transcript = Path(tmp_str) / "transcript.jsonl"
+        transcript.write_text("{}")
+        result = runner.invoke(
+            app,
+            ["hook", "session-end", "--claude-bin", "rekal-test-no-such-binary"],
+            input=session_end_payload(transcript),
+        )
+        assert result.exit_code == 0
+        assert result.stdout.strip() == ""
 
 
 # --- PreToolUse memory-file redirect commands -----------------------------

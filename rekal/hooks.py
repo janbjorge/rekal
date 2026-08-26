@@ -65,6 +65,25 @@ def directive(event: str, *, readonly: bool) -> str:
     return variants[(event, readonly)]
 
 
+# SessionEnd cannot run an agent-type hook: Claude Code fails it with "Agent
+# stop hooks are not yet supported outside REPL" because the REPL is already
+# tearing down when the event fires. The save runs instead as a detached
+# headless `claude -p` over the transcript, driven by this prompt.
+SESSION_END_PROMPT = (
+    "A Claude Code session just ended; its transcript is at {transcript}. "
+    "Run the rekal-save procedure now before anything is lost: read the "
+    "transcript, extract durable facts, decisions, and preferences, dedupe "
+    "each via mcp__rekal__memory_build_context then mcp__rekal__memory_store "
+    "(pass replaces=<old_id> when a memory on the same topic exists; never "
+    "two memories on one topic, never store secrets), and produce no other "
+    "output."
+)
+
+
+def session_end_prompt(transcript_path: str) -> str:
+    return SESSION_END_PROMPT.format(transcript=transcript_path)
+
+
 # Reasons handed to the model when a flat-file memory read/write is denied. The
 # reason (not a dead end) is what redirects the model to rekal.
 BLOCK_WRITE_REASON = (
