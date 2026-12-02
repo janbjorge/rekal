@@ -51,6 +51,39 @@ Non-goals unless that bar is met: conversation DAGs, conflict/link graphs,
 scratch tiers, typed memories, introspection tools on the MCP surface,
 weight parameters on tool schemas.
 
+### Claude Code plugin
+
+The repo root is also the Claude Code plugin (`.claude-plugin/`, `hooks/`, `skills/`).
+
+```
+hooks/hooks.json   ← wires each event to `uvx --from rekal==<version> rekal hook <event>`
+  SessionStart          → rekal hook session-start         (inject directive only)
+  UserPromptSubmit      → rekal hook user-prompt-submit    (inject query recall + directive)
+  PreCompact (auto)     → agent hook that persists durable facts
+  SessionEnd            → rekal hook session-end           (detached headless `claude -p` save)
+  PreToolUse Edit|Write → rekal hook block-memory-writes   (redirect MEMORY.md writes)
+  PreToolUse Read       → rekal hook redirect-memory-reads (redirect MEMORY.md reads)
+  (handler logic lives in rekal/hooks.py + rekal/__main__.py, not standalone scripts)
+
+skills/
+  rekal-init/     ← /rekal-init: bootstrap project knowledge
+  rekal-save/     ← /rekal-save: end-of-session capture
+  rekal-usage/    ← /rekal-usage: operational guide for tools
+  rekal-hygiene/  ← /rekal-hygiene: maintenance
+```
+
+Each instruction to the agent has one source:
+
+| What | Where | Why |
+|------|-------|-----|
+| "Memory lives in rekal, not files" | MCP server instructions + PreToolUse hooks (read + write) | Instructions guide, hooks enforce both directions |
+| "Memories arrive by injection; recall more only if the block is missing" | SessionStart hook | Automatic, every session |
+| "Keep using rekal, don't drift" | UserPromptSubmit hook | Re-asserts every turn as context grows |
+| "How to recall/store/replace" | MCP server instructions | Always present next to the tools |
+| "Capture session knowledge" | rekal-save skill | Explicit trigger, detailed procedure |
+| "Bootstrap project" | rekal-init skill | Explicit trigger |
+| "Clean up database" | rekal-hygiene skill | Explicit trigger |
+
 ## Python style: modern, strict, no shortcuts
 
 ### Never use `Any`
