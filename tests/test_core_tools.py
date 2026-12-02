@@ -174,3 +174,17 @@ async def test_memory_build_context_default_floor_ignores_age() -> None:
         assert [m.content for m in result.memories] == ["zzzmemory"]
     finally:
         await db.close()
+
+
+async def test_memory_build_context_floor_reads_relevance_not_hybrid() -> None:
+    # Same old moderate match: relevance (~0.184) clears 0.15, while the
+    # hybrid score, dragged down by age, does not.
+    db = await SqliteDatabase.create(":memory:", moderate_cosine_embed)
+    try:
+        await db.store("zzzmemory")
+        await db.db.execute("UPDATE memories SET created_at = '2000-01-01 00:00:00'")
+        await db.db.commit()
+        result = await memory_build_context(_ctx(db), "alphaquery", min_score=0.15)
+        assert [m.content for m in result.memories] == ["zzzmemory"]
+    finally:
+        await db.close()

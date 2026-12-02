@@ -5,8 +5,13 @@ from __future__ import annotations
 import math
 import struct
 
+import pytest
+
 from rekal.adapters.sqlite_adapter import SqliteDatabase
 from rekal.scoring import ScoringWeights
+
+VEC_ONLY = ScoringWeights(w_fts=0.0, w_vec=1.0, w_recency=0.0)
+FTS_ONLY = ScoringWeights(w_fts=1.0, w_vec=0.0, w_recency=0.0)
 
 
 async def test_search_basic(db: SqliteDatabase) -> None:
@@ -160,3 +165,86 @@ async def test_search_natural_language_prompt_hits_keyword(db: SqliteDatabase) -
     results = await db.search("why does ParseCache blow up memory?", weights=ScoringWeights())
     assert results[0].id == target
     assert (results[0].relevance or 0.0) > 0.3
+
+
+async def test_search_older_memory_scores_lower(db: SqliteDatabase) -> None:
+    fresh = await db.store("same text about caching")
+    old = await db.store("same text about caching")
+    await db.db.execute(
+        "UPDATE memories SET created_at = '2000-01-01 00:00:00' WHERE id = ?", (old,)
+    )
+    await db.db.commit()
+    hits = await db.search("caching", weights=ScoringWeights())
+    assert [m.id for m in hits] == [fresh, old]
+    assert hits[0].score is not None
+    assert hits[1].score is not None
+    assert hits[0].score > hits[1].score
+    # Age lowers the hybrid score only, never the relevance gate.
+    assert hits[0].relevance == pytest.approx(hits[1].relevance)
+
+
+async def test_search_min_relevance_boundary_inclusive(db: SqliteDatabase) -> None:
+    await db.store("Boundary relevance memory about loaders")
+    hits = await db.search("loaders", weights=ScoringWeights())
+    floor = hits[0].relevance
+    assert floor is not None
+    # A result exactly at min_relevance survives (strict < comparison).
+    again = await db.search("loaders", weights=ScoringWeights(), min_relevance=floor)
+    assert [r.id for r in again] == [r.id for r in hits]
+
+
+async def test_search_vec_pool_keeps_nearest(db: SqliteDatabase) -> None:
+    # limit=1 leaves a 3-row vector pool out of 10 rows; it must hold the
+    # nearest vectors, not the farthest.
+    ids = [await db.store(f"memory number {i}") for i in range(10)]
+    hits = await db.search("memory number 7", limit=1, weights=VEC_ONLY, min_relevance=0.5)
+    assert [m.id for m in hits] == [ids[7]]
+
+
+async def test_search_fts_pool_keeps_best_bm25(db: SqliteDatabase) -> None:
+    # limit=1 leaves a 3-row FTS pool out of 7 matches; it must hold the best.
+    for n in range(1, 8):
+        await db.store(" ".join(["zeta"] * n) + f" filler{n}")
+    hits = await db.search("zeta", limit=1, weights=FTS_ONLY)
+    assert hits[0].content.count("zeta") == 7
+
+
+def far_keyword_embed(text: str) -> bytes:
+    """Query 'zebra' on axis 0, texts containing it opposite (never in the
+    vector pool), everything else orthogonal."""
+    floats = [0.0] * 384
+    if text == "zebra":
+        floats[0] = 1.0
+    elif "zebra" in text:
+        floats[0] = -1.0
+    else:
+        floats[1] = 1.0
+    return struct.pack("384f", *floats)
+
+
+async def test_search_fts_only_hit_gets_no_vector_credit() -> None:
+    # A keyword hit outside the vector pool has no measured distance; it must
+    # score as vector-dissimilar, not as a perfect vector match.
+    db = await SqliteDatabase.create(":memory:", far_keyword_embed)
+    try:
+        for i in range(5):
+            await db.store(f"plain memory {i}")
+        await db.store("the zebra memory")
+        hits = await db.search("zebra", limit=1, weights=ScoringWeights())
+        assert hits[0].content == "the zebra memory"
+        assert hits[0].relevance is not None
+        assert hits[0].relevance < 0.5
+    finally:
+        await db.close()
+
+
+async def test_search_vec_relevance_is_l2_on_unit_vectors() -> None:
+    # Pins the distance metric: 'mine' sits 30 degrees from the query.
+    db = await SqliteDatabase.create(":memory:", angle_embed)
+    try:
+        await db.store("mine")
+        hits = await db.search("query", weights=VEC_ONLY)
+        expected = 1.0 - math.sqrt(2.0 - 2.0 * math.cos(math.radians(30.0)))
+        assert hits[0].relevance == pytest.approx(expected, abs=1e-6)
+    finally:
+        await db.close()

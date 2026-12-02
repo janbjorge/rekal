@@ -33,6 +33,23 @@ def deterministic_embed(text: str) -> bytes:
     return struct.pack(f"{EMBED_DIMENSIONS}f", *floats)
 
 
+async def fts_hits(db: SqliteDatabase, term: str) -> list[str]:
+    """IDs whose FTS entry matches ``term``, read from the index alone.
+
+    search() also scans vectors, so it returns rows even when the FTS index is
+    stale or empty; this checks the index itself.
+    """
+    async with db.db.execute(
+        """
+        SELECT m.id FROM memories_fts
+        JOIN memories m ON m.rowid = memories_fts.rowid
+        WHERE memories_fts MATCH ?
+        """,
+        (f'"{term}"',),
+    ) as cursor:
+        return [row["id"] async for row in cursor]
+
+
 @pytest.fixture
 async def db() -> AsyncIterator[SqliteDatabase]:
     """Provide a fully initialized in-memory SqliteDatabase."""

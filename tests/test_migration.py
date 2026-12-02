@@ -7,9 +7,9 @@ from pathlib import Path
 import aiosqlite
 import sqlite_vec
 
-from rekal.adapters.sqlite_adapter import SqliteDatabase, quote_fts
+from rekal.adapters.sqlite_adapter import SqliteDatabase
 from rekal.scoring import ScoringWeights
-from tests.conftest import deterministic_embed
+from tests.conftest import deterministic_embed, fts_hits
 
 # Frozen copy of the schema as it was before the minimal-schema rework,
 # so this test keeps exercising the real migration input even after the
@@ -193,8 +193,9 @@ async def test_migration_rebuilds_search(tmp_path: Path) -> None:
     await build_old_db(path)
 
     async with SqliteDatabase.session(str(path), deterministic_embed) as db:
-        # FTS: keyword lookup must hit the migrated rows.
-        assert quote_fts("routing")
+        # FTS: read the index directly; search() alone would pass through the
+        # vector scan even if the rebuild never ran.
+        assert await fts_hits(db, "routing") == ["keep1"]
         results = await db.search("routing", project="proj", weights=ScoringWeights())
         assert [m.id for m in results] == ["keep1"]
         # Vec: identical text embeds to distance 0, so it must dominate.

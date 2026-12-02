@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import math
+
+import pytest
+
 from rekal.scoring import (
     RawScores,
     ScoringWeights,
@@ -84,6 +88,14 @@ def test_combine_scores_custom_weights() -> None:
     score2 = combine_scores(raw, ScoringWeights(w_fts=0.1, w_vec=0.8, w_recency=0.1))
     # Different weights should give different scores
     assert score1 != score2
+
+
+def test_combine_scores_golden_asymmetric() -> None:
+    # Unequal weights pin each weight to its own component.
+    raw = RawScores(fts_score=-1.0, vec_score=0.5, recency_days=30.0)
+    w = ScoringWeights(w_fts=0.5, w_vec=0.3, w_recency=0.2, half_life=30.0)
+    expected = 0.5 * (1.0 - math.exp(-1.0)) + 0.3 * 0.5 + 0.2 * math.exp(-0.693)
+    assert combine_scores(raw, w) == pytest.approx(expected)
 
 
 def test_scoring_weights_defaults() -> None:

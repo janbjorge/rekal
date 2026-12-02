@@ -156,7 +156,7 @@ async def test_run_recall_missing_db_json(capsys: pytest.CaptureFixture[str]) ->
     assert json.loads(capsys.readouterr().out) == []
 
 
-def test_main_recall(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_main_recall(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         db_path = str(Path(tmp) / "test.db")
 
@@ -171,11 +171,12 @@ def test_main_recall(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("REKAL_PROJECT", "fromenv")
         with (
             patch_embedder,
-            patch("sys.argv", ["rekal", "--db", db_path, "recall", "--query", "fact"]),
+            patch("sys.argv", ["rekal", "--db", db_path, "recall", "--query", "Env-scoped fact"]),
             pytest.raises(SystemExit) as e,
         ):
             main()
         assert e.value.code in (0, None)
+        assert "Env-scoped fact" in capsys.readouterr().out
 
 
 def test_main_recall_leading_dash_query() -> None:

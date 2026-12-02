@@ -397,3 +397,22 @@ def test_user_prompt_injects_old_moderate_match() -> None:
                 input=json.dumps({"prompt": "alphaquery"}),
             )
         assert "zzzmemory" in injected_context(result, "UserPromptSubmit")
+
+
+def test_user_prompt_scopes_recall_to_env_project(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Memories stored under $REKAL_PROJECT must be recalled under it; a hook
+    # that dropped the scope would search project=None and inject nothing.
+    monkeypatch.setenv("REKAL_PROJECT", "proj")
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "test.db")
+        asyncio.run(make_db(db_path, ("Ruff over Black for formatting", "proj")))
+
+        with patch_embedder:
+            result = runner.invoke(
+                app,
+                ["--db", db_path, "hook", "user-prompt-submit"],
+                input=json.dumps({"prompt": "Ruff over Black for formatting"}),
+            )
+        ctx = injected_context(result, "UserPromptSubmit")
+        assert "Ruff over Black" in ctx
+        assert "(project: proj)" in ctx

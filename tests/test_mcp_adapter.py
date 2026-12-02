@@ -6,6 +6,8 @@ import os
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from rekal.adapters.app_context import AppContext
 from rekal.adapters.mcp_adapter import (
     INSTRUCTIONS,
@@ -29,6 +31,13 @@ async def test_lifespan() -> None:
                 assert mem is not None
         finally:
             os.environ.pop("REKAL_DB_PATH", None)
+
+
+async def test_lifespan_reads_env_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("REKAL_DB_PATH", str(tmp_path / "test.db"))
+    monkeypatch.setenv("REKAL_PROJECT", "proj")
+    async with lifespan(create_server()) as ctx:
+        assert ctx.default_project == "proj"
 
 
 async def test_create_server_full_surface() -> None:
