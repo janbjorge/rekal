@@ -81,27 +81,6 @@ async def test_search_custom_half_life(db: SqliteDatabase) -> None:
     assert r_long[0].score >= r_short[0].score
 
 
-async def test_search_min_score_excludes_low_scores(db: SqliteDatabase) -> None:
-    await db.store("Relevance floor memory about compilers")
-    # Every component normalizes to [0,1] and fts sigmoid stays below 1, so a
-    # floor of 1.0 excludes everything while 0.0 keeps all candidates.
-    all_hits = await db.search("compilers", weights=ScoringWeights(), min_score=0.0)
-    no_hits = await db.search("compilers", weights=ScoringWeights(), min_score=1.0)
-    assert len(all_hits) > 0
-    assert no_hits == []
-
-
-async def test_search_min_score_boundary_inclusive(db: SqliteDatabase) -> None:
-    await db.store("Boundary floor memory about linkers")
-    hits = await db.search("linkers", weights=ScoringWeights(), min_score=0.0)
-    assert len(hits) > 0
-    score = hits[0].score
-    assert score is not None
-    # A result scoring exactly min_score survives (strict < comparison).
-    again = await db.search("linkers", weights=ScoringWeights(), min_score=score)
-    assert [r.id for r in again] == [r.id for r in hits]
-
-
 async def test_search_min_relevance_excludes_weak_matches(db: SqliteDatabase) -> None:
     await db.store("Relevance gate memory about interpreters")
     # relevance is capped below 1.0 for any non-identical text (vec distance

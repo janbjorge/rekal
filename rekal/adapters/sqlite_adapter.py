@@ -353,14 +353,12 @@ class SqliteDatabase:
         limit: int = 10,
         project: str | None = None,
         weights: ScoringWeights,
-        min_score: float = 0.0,
         min_relevance: float = 0.0,
     ) -> list[MemoryResult]:
         """Hybrid FTS + vector + recency search.
 
-        ``min_score`` is an inclusive floor on the hybrid score;
         ``min_relevance`` is an inclusive floor on the recency-free relevance
-        (see :func:`rekal.scoring.relevance`). Rows scoring exactly at a
+        (see :func:`rekal.scoring.relevance`). Rows scoring exactly at the
         floor survive; only strictly lower scores are dropped.
         """
         embedding = self.embed(query)
@@ -413,7 +411,7 @@ class SqliteDatabase:
             )
             score = combine_scores(raw, weights)
             content_relevance = relevance(raw, weights)
-            if score < min_score or content_relevance < min_relevance:
+            if content_relevance < min_relevance:
                 continue
             mem.score = score
             mem.relevance = content_relevance

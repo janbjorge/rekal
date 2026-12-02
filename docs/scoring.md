@@ -218,15 +218,11 @@ Set team-wide defaults in `.rekal/config.yml` (committed).
   non-negative rank normalizes to 0.0. Don't expect raw BM25 to be a
   similarity.
 - **Over-fetch is not a floor.** `limit × 3` candidates per lookup, then
-  `min_score` / `min_relevance` can still leave fewer than `limit` results.
-- **Relevance floor.** `search` takes `min_score` (default 0.0 at the DB
-  layer); results scoring below it are dropped before the limit cut. It
-  includes freshness, so neither the MCP tool nor the hook uses it; both
-  floor on `min_relevance` instead (next item).
-- **Injection gate (`min_relevance`).** `search` also takes
+  `min_relevance` can still leave fewer than `limit` results.
+- **Injection gate (`min_relevance`).** `search` takes
   `min_relevance` (default 0 at the DB layer), floored against the *recency-free*
-  relevance: `(w_fts × fts + w_vec × vec) / (w_fts + w_vec)`. Unlike
-  `min_score`, freshness cannot lift a weak match over this floor, and
+  relevance: `(w_fts × fts + w_vec × vec) / (w_fts + w_vec)`. Freshness
+  cannot lift a weak match over this floor, and
   normalizing by the fts+vec weight mass keeps the value meaningful under
   any weight config. Hook injection applies it with default
   `DEFAULT_MIN_RELEVANCE = 0.0625` (config key `scoring.min_relevance`, env
