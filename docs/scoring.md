@@ -97,26 +97,26 @@ return w.w_fts * fts + w.w_vec * vec + w.w_recency * recency
 `db.search` runs two lookups in parallel, unions the candidates, then
 scores every survivor in Python.
 
-1. **Vector lookup**: `memory_vec MATCH ? AND k = ?` with `k = limit × 3`,
-   ordered by distance. Yields `{id: distance}`.
+1. **Vector lookup**: scan the project's rows (`m.project IS ?`), compute
+   `vec_distance_l2`, order by distance, `LIMIT limit × 3`. Yields
+   `{id: distance}` plus the row.
 2. **FTS lookup**: `quote_fts(query)`, then `memories_fts MATCH ?`
-   ordered by rank, `LIMIT limit × 3`. Yields `{id: bm25}`. Skipped
+   filtered by `m.project IS ?`, ordered by rank, `LIMIT limit × 3`. Yields
+   `{id: bm25}` plus the row. Skipped
    entirely if the query has no usable tokens.
 3. **Union**: `candidate_ids = vec_ids ∪ fts_ids`. Empty union returns
    `[]` immediately.
-4. **Fetch + filter**: for each candidate, `db.get(id)`, then drop in
-   Python on `project` (strict equality, see [gotchas](#gotchas)).
+4. **Rows**: both lookups already return full rows of the requested
+   project (null-safe equality, so `None` means global only); no fetch.
 5. **Score**: compute the hybrid score and recency-free relevance; drop rows
    below either active floor; write `mem.score` and `mem.relevance`.
 6. **Sort + slice**: descending by score, take `limit`.
 
 ### Why `k = limit × 3`
 
-Both lookups over-fetch 3× because filtering happens *after* retrieval.
-A heavily project-filtered query can still surface `limit`
-results even when most of the raw top-`limit` get filtered out. It is not
-a hard guarantee: filter aggressively enough and you get fewer than
-`limit` back.
+Both lookups over-fetch 3× so the union of the two signals still has
+`limit` candidates after the score floors. The project filter runs inside
+the SQL, so other projects never take candidate slots.
 
 ### Missing-signal defaults: the important subtlety
 
@@ -215,8 +215,8 @@ Set team-wide defaults in `.rekal/config.yml` (committed).
 - **BM25 sign.** FTS5 ranks are negative (lower = better); any
   non-negative rank normalizes to 0.0. Don't expect raw BM25 to be a
   similarity.
-- **Over-fetch is not a floor.** `k = limit × 3` mitigates post-filter
-  shrinkage but doesn't guarantee `limit` results under heavy filtering.
+- **Over-fetch is not a floor.** `limit × 3` candidates per lookup, then
+  `min_score` / `min_relevance` can still leave fewer than `limit` results.
 - **Relevance floor.** `search` takes `min_score` (default 0.0 at the DB
   layer); results scoring below it are dropped before the limit cut. The
   MCP tools and hook injection default to `min_score=0.25` so weak hits

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import math
+import struct
+
 from rekal.adapters.sqlite_adapter import SqliteDatabase
 from rekal.scoring import ScoringWeights
 
@@ -115,3 +118,23 @@ async def test_search_min_relevance_ignores_recency_weight(db: SqliteDatabase) -
     assert len(hits) > 0
     gated = await db.search("assemblers", weights=recency_heavy, min_relevance=1.0)
     assert gated == []
+
+
+def angle_embed(text: str) -> bytes:
+    """Unit vector at an angle from axis 0: query 0 deg, 'mine' 30 deg, rest 10 deg."""
+    degrees = 0.0 if text == "query" else 30.0 if text.startswith("mine") else 10.0
+    radians = math.radians(degrees)
+    floats = [math.cos(radians), math.sin(radians)] + [0.0] * 382
+    return struct.pack("384f", *floats)
+
+
+async def test_search_project_not_crowded_out_by_other_projects() -> None:
+    db = await SqliteDatabase.create(":memory:", angle_embed)
+    try:
+        for i in range(40):
+            await db.store(f"other{i}", project="other")
+        mine = await db.store("mine", project="mine")
+        results = await db.search("query", project="mine", limit=10, weights=ScoringWeights())
+        assert [r.id for r in results] == [mine]
+    finally:
+        await db.close()

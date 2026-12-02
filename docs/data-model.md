@@ -97,11 +97,10 @@ the old data intact and retries cleanly on the next open.
 
 ## Query lifecycle (recall)
 
-1. Embed the query; vec lookup `k = limit × 3`.
-2. `quote_fts(query)`; FTS lookup `LIMIT limit × 3` (skipped when the
+1. Embed the query; vec lookup: scan the project's vectors, `LIMIT limit × 3`.
+2. `quote_fts(query)`; FTS lookup, also project-filtered, `LIMIT limit × 3` (skipped when the
    query has no usable tokens).
-3. Union candidates, fetch rows, filter on `project` (strict equality) in
-   Python.
+3. Union candidates; rows come from the lookups (`m.project IS ?` in SQL).
 4. Score (`combine_scores`), drop below `min_score`, sort, take `limit`.
 
 Scoring internals: [docs/scoring.md](scoring.md).

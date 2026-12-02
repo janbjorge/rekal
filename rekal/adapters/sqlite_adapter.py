@@ -364,55 +364,49 @@ class SqliteDatabase:
         """
         embedding = self.embed(query)
 
-        # Vector search: candidate IDs + distances.
-        vec_rows: dict[str, float] = {}
+        # shortcut: full scan of the project's vectors (~10 ms at 3k rows); move
+        # project into a vec0 partition key if the DB grows past ~30k memories.
+        vec_rows: dict[str, tuple[MemoryResult, float]] = {}
         async with self.db.execute(
             """
-            SELECT id, distance
-            FROM memory_vec
-            WHERE embedding MATCH ? AND k = ?
+            SELECT m.*, vec_distance_l2(v.embedding, ?) AS distance
+            FROM memories m
+            JOIN memory_vec v ON v.id = m.id
+            WHERE m.project IS ?
             ORDER BY distance
+            LIMIT ?
             """,
-            (embedding, limit * 3),
+            (embedding, project, limit * 3),
         ) as cursor:
             async for row in cursor:
-                vec_rows[row["id"]] = row["distance"]
+                vec_rows[row["id"]] = (row_to_memory(row), row["distance"])
 
-        # FTS search: candidate IDs + BM25 scores.
+        # FTS search: candidate rows + BM25 scores, same project filter.
         fts_query = quote_fts(query)
-        fts_rows: dict[str, float] = {}
+        fts_rows: dict[str, tuple[MemoryResult, float]] = {}
         if fts_query:
             async with self.db.execute(
                 """
-                SELECT m.id, memories_fts.rank AS fts_rank
+                SELECT m.*, memories_fts.rank AS fts_rank
                 FROM memories_fts
                 JOIN memories m ON m.rowid = memories_fts.rowid
-                WHERE memories_fts MATCH ?
+                WHERE memories_fts MATCH ? AND m.project IS ?
                 ORDER BY memories_fts.rank
                 LIMIT ?
                 """,
-                (fts_query, limit * 3),
+                (fts_query, project, limit * 3),
             ) as cursor:
                 async for row in cursor:
-                    fts_rows[row["id"]] = row["fts_rank"]
+                    fts_rows[row["id"]] = (row_to_memory(row), row["fts_rank"])
 
-        # Merge candidates and fetch full rows; filter in Python, no dynamic SQL.
-        candidate_ids = set(vec_rows.keys()) | set(fts_rows.keys())
-        if not candidate_ids:
-            return []
+        candidates = {cid: mem for cid, (mem, _) in (vec_rows | fts_rows).items()}
 
         scored: list[tuple[float, MemoryResult]] = []
-        for cid in candidate_ids:
-            mem = await self.get(cid)
-            if mem is None:
-                continue  # pragma: no cover
-            if mem.project != project:
-                continue
-
+        for cid, mem in candidates.items():
             days = parse_days_since(mem.created_at, fallback=0)
             raw = RawScores(
-                fts_score=fts_rows.get(cid, 0.0),
-                vec_score=vec_rows.get(cid, 1.0),
+                fts_score=fts_rows[cid][1] if cid in fts_rows else 0.0,
+                vec_score=vec_rows[cid][1] if cid in vec_rows else 1.0,
                 recency_days=max(0.0, float(days)),
             )
             score = combine_scores(raw, weights)
