@@ -66,6 +66,12 @@ async def test_build_context_limit_is_bounded() -> None:
     assert limit["maximum"] == 50
 
 
+async def test_store_content_is_capped() -> None:
+    server = create_server()
+    tool = next(t for t in await server.list_tools() if t.name == "memory_store")
+    assert tool.input_schema["properties"]["content"]["maxLength"] == 4000
+
+
 async def test_lifespan_degrades_when_db_dir_uncreatable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

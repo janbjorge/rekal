@@ -54,12 +54,14 @@ async def memory_store(
     content: Annotated[
         str,
         Field(
+            # One memory must fit the 4800-char recall budget with its header.
+            max_length=4000,
             description=(
                 "Distilled, self-contained knowledge: a 1-2 sentence fact, or a "
                 "350-500 word subsystem brief (headline + keywords, mechanism, "
-                "'Deviations:' section). Code claims must embed inline "
+                "'Deviations:' section; max 4000 characters). Code claims must embed inline "
                 "(relative/path.py:LINE symbol) anchors verified this session."
-            )
+            ),
         ),
     ],
     project: Annotated[str | None, Field(description="Project scope for this memory")] = None,
