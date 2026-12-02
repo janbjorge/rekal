@@ -78,7 +78,7 @@ async def memory_store(
         return "Memory database unavailable; nothing stored."
     resolved_project = resolve_project(ctx, project)
     if replaces is not None:
-        new_id = await db.replace(replaces, content, project=resolved_project, tags=tags)
+        new_id = await db.replace(replaces, content, project=project, tags=tags)
         return f"Stored memory {new_id} (replaces {replaces})"
     memory_id = await db.store(content, project=resolved_project, tags=tags)
     return f"Stored memory {memory_id}"

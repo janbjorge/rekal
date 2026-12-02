@@ -85,6 +85,16 @@ async def test_memory_store_tool_replaces_missing_id(db: SqliteDatabase) -> None
         await memory_store(_ctx(db), "Replacement", replaces="nonexistent")
 
 
+async def test_memory_store_tool_replaces_keeps_old_project(db: SqliteDatabase) -> None:
+    old = await db.store("Old backend fact", project="backend")
+    ctx = _ctx(db, default_project="frontend")
+    result = await memory_store(ctx, "New backend fact", replaces=old)
+    new_id = result.split()[2]
+    memory = await db.get(new_id)
+    assert memory is not None
+    assert memory.project == "backend"
+
+
 async def test_memory_delete_tool(db: SqliteDatabase) -> None:
     mid = await db.store("To delete")
     result = await memory_delete(_ctx(db), mid)
