@@ -34,12 +34,3 @@ class FastEmbedder:
         embeddings = list(self.model.embed([text]))
         vec = embeddings[0].tolist()
         return struct.pack(f"{len(vec)}f", *vec)
-
-
-def floats_to_bytes(vec: list[float]) -> bytes:
-    return struct.pack(f"{len(vec)}f", *vec)
-
-
-def bytes_to_floats(data: bytes) -> list[float]:
-    n = len(data) // 4
-    return list(struct.unpack(f"{n}f", data))
