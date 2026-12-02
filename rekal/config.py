@@ -18,6 +18,10 @@ def default_db_path() -> str:
     return str(Path.home() / ".rekal" / "memory.db")
 
 
+def model_cache_dir() -> str:
+    return os.environ.get("FASTEMBED_CACHE_PATH") or str(Path.home() / ".rekal" / "models")
+
+
 def resolve_readonly(db_path: str) -> bool:
     """Whether *db_path* must be opened read-only.
 

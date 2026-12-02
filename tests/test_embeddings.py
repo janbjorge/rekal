@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import struct
+from pathlib import Path
 
+import pytest
+
+from rekal.config import model_cache_dir
 from rekal.embeddings import FastEmbedder
 
 from .conftest import EMBED_DIMENSIONS, deterministic_embed
@@ -36,3 +40,10 @@ def test_deterministic_embed_normalized() -> None:
 def test_fast_embedder_dimensions() -> None:
     embedder = FastEmbedder()
     assert embedder.dimensions == 384
+
+
+def test_model_cache_dir(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("FASTEMBED_CACHE_PATH", raising=False)
+    assert model_cache_dir() == str(Path.home() / ".rekal" / "models")
+    monkeypatch.setenv("FASTEMBED_CACHE_PATH", "/tmp/custom")
+    assert model_cache_dir() == "/tmp/custom"

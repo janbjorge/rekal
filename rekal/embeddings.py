@@ -26,7 +26,9 @@ class FastEmbedder:
         if self.model is None:
             from fastembed import TextEmbedding
 
-            self.model = TextEmbedding(model_name=self.model_name)
+            from rekal.config import model_cache_dir
+
+            self.model = TextEmbedding(model_name=self.model_name, cache_dir=model_cache_dir())
 
     def __call__(self, text: str) -> bytes:
         self.ensure_model()

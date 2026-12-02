@@ -18,7 +18,7 @@ Session 47:  "Set up linting"            → memory_build_context("formatting pr
 ## How it works
 
 1. **Store.** The agent saves a durable fact with `memory_store`: a preference, a decision, a non-obvious discovery.
-2. **Index.** rekal writes it to SQLite and builds two indexes over it: a BM25 keyword index and a 384-dimensional vector embedding, both computed locally with no network calls.
+2. **Index.** rekal writes it to SQLite and builds two indexes over it: a BM25 keyword index and a 384-dimensional vector embedding, both computed locally. The embedding model downloads once on first use into ~/.rekal/models (override with FASTEMBED_CACHE_PATH); rekal makes no other network calls.
 3. **Recall.** In a later session the agent calls `memory_build_context`. rekal blends keyword match, semantic similarity, and recency into a single score and returns the top hits above a relevance floor.
 
 All state is a single file: `~/.rekal/memory.db`. For the scoring formula, schema, and embedding model, see [Under the hood](#under-the-hood).
@@ -295,7 +295,7 @@ on first open, keeping content and embeddings.
 
 ### Embeddings
 
-rekal uses [fastembed](https://github.com/qdrant/fastembed) with `BAAI/bge-small-en-v1.5` (384 dimensions). It runs locally via ONNX and makes no network calls. The model downloads once on first use (~50MB) and is cached.
+rekal uses [fastembed](https://github.com/qdrant/fastembed) with `BAAI/bge-small-en-v1.5` (384 dimensions). It runs locally via ONNX. The model downloads once on first use (~50MB) into ~/.rekal/models (override with FASTEMBED_CACHE_PATH); there are no other network calls.
 
 ### Search
 
