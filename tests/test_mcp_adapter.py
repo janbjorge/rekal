@@ -64,3 +64,12 @@ async def test_build_context_limit_is_bounded() -> None:
     limit = tool.input_schema["properties"]["limit"]
     assert limit["minimum"] == 1
     assert limit["maximum"] == 50
+
+
+async def test_lifespan_degrades_when_db_dir_uncreatable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "afile").write_text("not a dir")
+    monkeypatch.setenv("REKAL_DB_PATH", str(tmp_path / "afile" / "sub" / "memory.db"))
+    async with lifespan(create_server()) as ctx:
+        assert ctx.db is None

@@ -35,13 +35,13 @@ async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
     db_path = os.environ.get("REKAL_DB_PATH", default_db_path())
     default_project = os.environ.get("REKAL_PROJECT")
     readonly = resolve_readonly(db_path)
-    if not readonly:
-        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     embed = FastEmbedder()
     # Weights are fixed for the server's lifetime: resolve the config
     # file once here instead of on every recall.
     weights = resolve_weights(load_file_config(find_config_file()))
     try:
+        if not readonly:
+            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         db = await SqliteDatabase.create(
             db_path, embed, dimensions=embed.dimensions, readonly=readonly
         )
