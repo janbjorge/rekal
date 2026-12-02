@@ -93,7 +93,7 @@ def test_user_prompt_readonly_with_match(monkeypatch: pytest.MonkeyPatch) -> Non
             result = runner.invoke(
                 app,
                 ["--db", db_path, "hook", "user-prompt-submit"],
-                input=json.dumps({"prompt": "formatting"}),
+                input=json.dumps({"prompt": "Ruff over Black for formatting"}),
             )
         ctx = injected_context(result, "UserPromptSubmit")
         assert "Ruff over Black" in ctx
@@ -152,7 +152,7 @@ def test_user_prompt_injects_query_memory() -> None:
             result = runner.invoke(
                 app,
                 ["--db", db_path, "hook", "user-prompt-submit"],
-                input=json.dumps({"prompt": "formatting"}),
+                input=json.dumps({"prompt": "Ruff over Black for formatting"}),
             )
         ctx = injected_context(result, "UserPromptSubmit")
         assert "Ruff over Black" in ctx

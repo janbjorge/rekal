@@ -195,9 +195,9 @@ async def init_readonly_connection(db: aiosqlite.Connection) -> None:
 
 
 def quote_fts(query: str) -> str:
-    """Wrap each token in FTS5 phrase quotes so the query is always treated as literal text."""
+    """Quote each token as FTS5 literal text and OR them so BM25 ranks partial matches."""
     tokens = query.replace('"', " ").replace("\x00", "").split()
-    return " ".join(f'"{t}"' for t in tokens)
+    return " OR ".join(f'"{t}"' for t in tokens)
 
 
 def now_utc() -> str:

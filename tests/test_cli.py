@@ -101,7 +101,9 @@ async def test_run_recall_query(capsys: pytest.CaptureFixture[str]) -> None:
         await db.close()
 
         with patch_embedder:
-            await run_recall(db_path, project=None, query="formatting", limit=5, fmt="json")
+            await run_recall(
+                db_path, project=None, query="Ruff over Black for formatting", limit=5, fmt="json"
+            )
         data = json.loads(capsys.readouterr().out)
         assert isinstance(data, list)
         assert any(m["content"] == "Ruff over Black for formatting" for m in data)

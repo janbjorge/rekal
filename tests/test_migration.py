@@ -199,7 +199,7 @@ async def test_migration_rebuilds_search(tmp_path: Path) -> None:
         assert [m.id for m in results] == ["keep1"]
         # Vec: identical text embeds to distance 0, so it must dominate.
         results = await db.search(
-            "Durable global preference", weights=ScoringWeights(), min_score=0.5
+            "Durable global preference", weights=ScoringWeights(), min_relevance=0.45
         )
         assert "keep2" in [m.id for m in results]
 

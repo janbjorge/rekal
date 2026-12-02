@@ -36,7 +36,7 @@ def normalize_fts(score: float) -> float:
     """Normalize FTS5 BM25 score to [0, 1]. FTS5 returns negative scores (lower = better)."""
     if score >= 0:
         return 0.0
-    return 1.0 / (1.0 + math.exp(score))
+    return 1.0 - math.exp(score)
 
 
 def normalize_vec(distance: float) -> float:

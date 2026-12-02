@@ -302,7 +302,7 @@ rekal uses [fastembed](https://github.com/qdrant/fastembed) with `BAAI/bge-small
 Every recall runs two parallel lookups, merges candidates, then scores:
 
 ```
-score = w_fts × sigmoid(-BM25)                       ← keyword relevance    (default 0.4)
+score = w_fts × (1 - e^BM25)                        ← keyword relevance    (default 0.4)
       + w_vec × (1 - cosine_distance)                 ← semantic similarity  (default 0.4)
       + w_recency × exp(-0.693 × days/half_life)      ← recency              (default 0.2, 30-day half-life)
 ```

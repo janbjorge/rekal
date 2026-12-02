@@ -18,6 +18,10 @@ def test_normalize_fts_negative() -> None:
     assert 0 < score < 1
 
 
+def test_normalize_fts_near_zero_is_near_zero() -> None:
+    assert normalize_fts(-1e-6) < 0.01
+
+
 def test_normalize_fts_zero() -> None:
     assert normalize_fts(0.0) == 0.0
 

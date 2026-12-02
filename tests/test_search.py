@@ -138,3 +138,25 @@ async def test_search_project_not_crowded_out_by_other_projects() -> None:
         assert [r.id for r in results] == [mine]
     finally:
         await db.close()
+
+
+async def test_search_natural_language_prompt_hits_keyword(db: SqliteDatabase) -> None:
+    # Whole-prompt queries must still get an FTS hit on the one distinctive word.
+    target = await db.store(
+        "OOM from unbounded LRU cache in parser (parser/cache.py:40 ParseCache)"
+    )
+    for topic in [
+        "Deploy pipeline uses blue green rollout",
+        "Database migrations run before the app starts",
+        "Logging goes to stdout in JSON",
+        "Pytest fixtures live in conftest",
+        "Frontend bundles with vite",
+        "Secrets are loaded from the vault",
+        "Retry policy is exponential backoff",
+        "Docs are built with mkdocs",
+        "Release tags follow semver",
+    ]:
+        await db.store(topic)
+    results = await db.search("why does ParseCache blow up memory?", weights=ScoringWeights())
+    assert results[0].id == target
+    assert (results[0].relevance or 0.0) > 0.3

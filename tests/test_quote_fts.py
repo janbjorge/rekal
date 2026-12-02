@@ -18,14 +18,14 @@ def test_bare_word() -> None:
 
 
 def test_two_bare_words() -> None:
-    assert quote_fts("hello world") == '"hello" "world"'
+    assert quote_fts("hello world") == '"hello" OR "world"'
 
 
 def test_double_quotes_are_word_separators() -> None:
     # `"` is treated as whitespace — phrase intent is not preserved.
-    assert quote_fts('"hello world"') == '"hello" "world"'
-    assert quote_fts('he said "hello world"') == '"he" "said" "hello" "world"'
-    assert quote_fts('foo"bar') == '"foo" "bar"'
+    assert quote_fts('"hello world"') == '"hello" OR "world"'
+    assert quote_fts('he said "hello world"') == '"he" OR "said" OR "hello" OR "world"'
+    assert quote_fts('foo"bar') == '"foo" OR "bar"'
 
 
 def test_quotes_only_produce_empty() -> None:
@@ -46,7 +46,7 @@ def test_whitespace_only() -> None:
 
 
 def test_tabs_and_newlines() -> None:
-    assert quote_fts("foo\tbar\nbaz") == '"foo" "bar" "baz"'
+    assert quote_fts("foo\tbar\nbaz") == '"foo" OR "bar" OR "baz"'
 
 
 def test_null_byte_stripped() -> None:
@@ -56,7 +56,7 @@ def test_null_byte_stripped() -> None:
 
 
 def test_multiple_spaces_collapsed() -> None:
-    assert quote_fts("foo   bar") == '"foo" "bar"'
+    assert quote_fts("foo   bar") == '"foo" OR "bar"'
 
 
 # ── FTS5 boolean operators neutralised ───────────────────────────────────────
@@ -76,7 +76,7 @@ def test_not_operator_neutralised() -> None:
 
 def test_boolean_expression_neutralised() -> None:
     result = quote_fts("foo AND bar OR NOT baz")
-    assert result == '"foo" "AND" "bar" "OR" "NOT" "baz"'
+    assert result == '"foo" OR "AND" OR "bar" OR "OR" OR "NOT" OR "baz"'
 
 
 # ── FTS5 special syntax chars ────────────────────────────────────────────────
@@ -103,29 +103,29 @@ def test_colon_neutralised() -> None:
 
 
 def test_parens_neutralised() -> None:
-    assert quote_fts("(foo bar)") == '"(foo" "bar)"'
+    assert quote_fts("(foo bar)") == '"(foo" OR "bar)"'
 
 
 # ── Unicode ───────────────────────────────────────────────────────────────────
 
 
 def test_unicode_letters() -> None:
-    assert quote_fts("héllo wörld") == '"héllo" "wörld"'
+    assert quote_fts("héllo wörld") == '"héllo" OR "wörld"'
 
 
 def test_emoji() -> None:
     result = quote_fts("hello 🔥 world")
-    assert result == '"hello" "🔥" "world"'
+    assert result == '"hello" OR "🔥" OR "world"'
 
 
 def test_cjk() -> None:
     result = quote_fts("日本語 テスト")
-    assert result == '"日本語" "テスト"'
+    assert result == '"日本語" OR "テスト"'
 
 
 def test_rtl_arabic() -> None:
     result = quote_fts("مرحبا بالعالم")
-    assert result == '"مرحبا" "بالعالم"'
+    assert result == '"مرحبا" OR "بالعالم"'
 
 
 # ── Injection / adversarial ───────────────────────────────────────────────────
@@ -142,12 +142,12 @@ def test_fts5_column_filter_syntax_neutralised() -> None:
 
 
 def test_near_syntax_neutralised() -> None:
-    assert quote_fts("NEAR(foo bar)") == '"NEAR(foo" "bar)"'
+    assert quote_fts("NEAR(foo bar)") == '"NEAR(foo" OR "bar)"'
 
 
 def test_only_special_chars() -> None:
     result = quote_fts("* ^ .")
-    assert result == '"*" "^" "."'
+    assert result == '"*" OR "^" OR "."'
 
 
 def test_very_long_query() -> None:

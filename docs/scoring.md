@@ -54,13 +54,13 @@ Each signal is squashed to `[0, 1]`, higher = better. Functions live in
 ```python
 if score >= 0:
     return 0.0
-return 1.0 / (1.0 + math.exp(score))
+return 1.0 - math.exp(score)
 ```
 
 FTS5 returns BM25 as a **negative** number where *more negative = better
-match*. The logistic `1 / (1 + e^score)` maps that to `(0, 1)`: a very
-negative score → ~1.0, a score near 0 → ~0.5, and any non-negative score
-(no real signal) is floored to 0.0.
+match*. `1 - e^score` maps that to `(0, 1)`: a very negative score → ~1.0, a
+score near 0 → ~0.0 (stop-word-only matches count for almost nothing), and
+any non-negative score (no real signal) is floored to 0.0.
 
 ### `normalize_vec(distance)`: cosine distance → similarity
 
@@ -137,15 +137,14 @@ has `created_at`).
 
 ```python
 tokens = query.replace('"', " ").replace("\x00", "").split()
-return " ".join(f'"{t}"' for t in tokens)
+return " OR ".join(f'"{t}"' for t in tokens)
 ```
 
 Every whitespace token is wrapped in FTS5 phrase quotes, so user input is
 always literal text, never FTS5 operators (`AND`, `*`, `NEAR`, column
-filters). Multiple quoted tokens are implicitly AND-ed by FTS5: all
-tokens must appear for an FTS hit. The vector side has no such
-requirement, which is why a loosely-worded query can still match
-semantically through the vector lookup alone.
+filters). Tokens are joined with `OR`, so any token can produce an FTS hit and BM25
+ranks memories by how many and how rare the matching words are. Common
+words match widely but score near zero after `normalize_fts`.
 
 ---
 
@@ -238,8 +237,8 @@ Set team-wide defaults in `.rekal/config.yml` (committed).
 - **Replaced rows never appear.** `memory_store(replaces=<old_id>)`
   deletes the old row outright; there is no superseded-but-lingering
   state.
-- **All FTS tokens must match.** `quote_fts` AND-s tokens; the vector
-  lookup is what rescues loosely-worded queries.
+- **FTS tokens are OR-ed.** Any token can match; common words add little
+  because BM25 gives them low IDF and `normalize_fts` maps that to ~0.
 
 ---
 
