@@ -16,7 +16,7 @@ from rekal.adapters.tools import register
 
 # Re-exported: path/config helpers live in rekal.config (MCP-free) so the
 # recall CLI can use them without importing this module's MCPServer.
-from rekal.config import default_db_path, find_config_file, load_file_config, resolve_readonly
+from rekal.config import find_config_file, load_file_config, resolve_db_path, resolve_readonly
 from rekal.embeddings import FastEmbedder
 from rekal.scoring import resolve_weights
 
@@ -32,7 +32,7 @@ async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
     with no explanation. Degrading to ``db=None`` (tools answer "unavailable")
     keeps the session alive and the failure visible.
     """
-    db_path = os.environ.get("REKAL_DB_PATH", default_db_path())
+    db_path = resolve_db_path()
     default_project = os.environ.get("REKAL_PROJECT")
     readonly = resolve_readonly(db_path)
     embed = FastEmbedder()
@@ -97,7 +97,7 @@ def create_server() -> MCPServer[AppContext]:
     swaps in instructions with no store nudges, e.g. for measured benchmark
     runs, where a store attempt would burn a turn just to be denied.
     """
-    readonly = resolve_readonly(os.environ.get("REKAL_DB_PATH", default_db_path()))
+    readonly = resolve_readonly(resolve_db_path())
     server = MCPServer(
         "rekal",
         instructions=RECALL_INSTRUCTIONS if readonly else INSTRUCTIONS,

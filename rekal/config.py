@@ -18,6 +18,11 @@ def default_db_path() -> str:
     return str(Path.home() / ".rekal" / "memory.db")
 
 
+def resolve_db_path(explicit: str | None = None) -> str:
+    """--db, then $REKAL_DB_PATH, then ~/.rekal/memory.db; empty values fall through."""
+    return explicit or os.environ.get("REKAL_DB_PATH") or default_db_path()
+
+
 def model_cache_dir() -> str:
     return os.environ.get("FASTEMBED_CACHE_PATH") or str(Path.home() / ".rekal" / "models")
 

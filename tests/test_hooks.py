@@ -11,6 +11,8 @@ import asyncio
 import json
 import math
 import struct
+import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -427,3 +429,12 @@ def test_pretooluse_hooks_ignore_unusable_stdin(command: str, stdin: str) -> Non
     result = runner.invoke(app, ["hook", command], input=stdin)
     assert result.exit_code == 0
     assert result.stdout == ""
+
+
+def test_cli_import_stays_light() -> None:
+    code = (
+        "import sys, rekal.__main__; "
+        "print([m for m in ('rekal.config', 'pydantic', 'yaml') if m in sys.modules])"
+    )
+    out = subprocess.run([sys.executable, "-c", code], check=True, capture_output=True, text=True)
+    assert out.stdout.strip() == "[]"

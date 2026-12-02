@@ -31,9 +31,10 @@ app.add_typer(hook_app, name="hook", hidden=True)
 
 
 def get_db_path(db: str | None) -> str:
-    from rekal.config import default_db_path
+    # Lazy import: PreToolUse hooks must never load pydantic/yaml.
+    from rekal.config import resolve_db_path
 
-    return db or os.environ.get("REKAL_DB_PATH") or default_db_path()
+    return resolve_db_path(db)
 
 
 @asynccontextmanager

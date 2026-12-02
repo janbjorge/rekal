@@ -73,3 +73,12 @@ async def test_lifespan_degrades_when_db_dir_uncreatable(
     monkeypatch.setenv("REKAL_DB_PATH", str(tmp_path / "afile" / "sub" / "memory.db"))
     async with lifespan(create_server()) as ctx:
         assert ctx.db is None
+
+
+async def test_empty_db_path_env_falls_back_to_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("REKAL_DB_PATH", "")
+    names = {t.name for t in await create_server().list_tools()}
+    assert names == {"memory_build_context", "memory_store", "memory_delete"}
