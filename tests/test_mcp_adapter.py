@@ -47,3 +47,11 @@ async def test_create_server_readonly() -> None:
     names = {t.name for t in await server.list_tools()}
     assert names == {"memory_build_context"}
     assert server.instructions == RECALL_INSTRUCTIONS
+
+
+async def test_build_context_limit_is_bounded() -> None:
+    server = create_server()
+    tool = next(t for t in await server.list_tools() if t.name == "memory_build_context")
+    limit = tool.input_schema["properties"]["limit"]
+    assert limit["minimum"] == 1
+    assert limit["maximum"] == 50

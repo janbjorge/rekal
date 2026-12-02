@@ -23,7 +23,7 @@ async def memory_build_context(
     ctx: Context[AppContext, object],
     query: Annotated[str, Field(description="Query to recall memories for")],
     project: Annotated[str | None, Field(description="Filter to this project")] = None,
-    limit: Annotated[int, Field(description="Max memories to include")] = 10,
+    limit: Annotated[int, Field(ge=1, le=50, description="Max memories to include")] = 10,
     min_score: Annotated[
         float,
         Field(
