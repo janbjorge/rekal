@@ -462,3 +462,28 @@ async def test_run_prune_rejects_before_with_older_than_days() -> None:
             assert await db.get(mid) is not None
         finally:
             await db.close()
+
+
+def test_main_prune_rejects_negative_older_than_days() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "test.db")
+
+        async def setup() -> None:
+            db = await SqliteDatabase.create(db_path, deterministic_embed)
+            await db.store("Keep", project="p")
+            await db.close()
+
+        async def count() -> int:
+            db = await SqliteDatabase.create(db_path, deterministic_embed)
+            cur = await db.db.execute("SELECT count(*) FROM memories")
+            row = await cur.fetchone()
+            await db.close()
+            assert row is not None
+            return int(row[0])
+
+        asyncio.run(setup())
+        argv = ["rekal", "--db", db_path, "prune", "--older-than-days", "-1", "--yes"]
+        with patch("sys.argv", argv), pytest.raises(SystemExit) as e:
+            main()
+        assert e.value.code == 2
+        assert asyncio.run(count()) == 1

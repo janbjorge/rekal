@@ -313,7 +313,8 @@ def prune(
     ctx: typer.Context,
     project: Annotated[str | None, typer.Option(help="Restrict to this project")] = None,
     older_than_days: Annotated[
-        int | None, typer.Option(help="Match memories created more than N days ago")
+        int | None,
+        typer.Option(min=0, help="Match memories created more than N days ago"),
     ] = None,
     before: Annotated[
         str | None,
