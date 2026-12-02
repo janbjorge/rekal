@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from pathlib import PurePosixPath, PureWindowsPath
 
-# Flat-file memory stores rekal should own. Matched by stem + suffix so we catch
-# MEMORY.md, memories.txt, etc., without touching real source or CLAUDE.md.
-MEMORY_STEMS = frozenset(("memory", "memories"))
+# Flat-file agent memory stores rekal should own. Stem is matched case-sensitively
+# (MEMORY, MEMORIES) so docs like docs/memory.md stay readable; suffix is any case.
+MEMORY_STEMS = frozenset(("MEMORY", "MEMORIES"))
 MEMORY_SUFFIXES = frozenset((".md", ".txt"))
 
 # A tail directive follows the recalled memory block. SessionStart runs once
@@ -102,7 +102,7 @@ def is_memory_file(path: str) -> bool:
     # A posix parser mangles Windows paths (treats "C:\foo\bar" as one segment)
     # and vice versa, so check both to catch either convention.
     return any(
-        cls(path).suffix.lower() in MEMORY_SUFFIXES and cls(path).stem.lower() in MEMORY_STEMS
+        cls(path).suffix.lower() in MEMORY_SUFFIXES and cls(path).stem in MEMORY_STEMS
         for cls in (PurePosixPath, PureWindowsPath)
     )
 

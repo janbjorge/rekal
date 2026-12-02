@@ -310,8 +310,7 @@ def test_session_end_claude_binary_not_found() -> None:
     "path",
     [
         "/proj/MEMORY.md",
-        "/proj/memory.md",
-        "/proj/memories.txt",
+        "/proj/MEMORIES.md",
         "MEMORY.TXT",
         r"C:\proj\MEMORY.md",
     ],
@@ -333,6 +332,9 @@ def test_memory_paths_are_denied(command: str, path: str) -> None:
         "/proj/CLAUDE.md",
         "/proj/notes.md",
         "/proj/README.md",
+        "/proj/memory.md",
+        "/proj/docs/memory.md",
+        "/proj/memories.txt",
         "",
     ],
 )
