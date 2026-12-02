@@ -338,6 +338,70 @@ async def test_run_prune_no_matches(capsys: pytest.CaptureFixture[str]) -> None:
         assert "Matched 0" in captured.out
 
 
+async def test_run_prune_before_rejects_garbage() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "test.db")
+        db = await SqliteDatabase.create(db_path, deterministic_embed)
+        mid = await db.store("Keep", project="p")
+        await db.close()
+
+        with pytest.raises(SystemExit) as exc:
+            await run_prune(
+                db_path, project=None, older_than_days=None, before="yesterday", yes=True
+            )
+        assert exc.value.code == 2
+
+        db = await SqliteDatabase.create(db_path, deterministic_embed)
+        try:
+            assert await db.get(mid) is not None
+        finally:
+            await db.close()
+
+
+async def test_run_prune_before_iso_t_separator_is_normalized() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "test.db")
+        db = await SqliteDatabase.create(db_path, deterministic_embed)
+        mid = await db.store("Keep", project="p")
+        await db.db.execute(
+            "UPDATE memories SET created_at = ? WHERE id = ?", ("2026-12-01 10:00:00", mid)
+        )
+        await db.db.commit()
+        await db.close()
+
+        await run_prune(
+            db_path,
+            project=None,
+            older_than_days=None,
+            before="2026-12-01T00:00:00",
+            yes=True,
+        )
+
+        db = await SqliteDatabase.create(db_path, deterministic_embed)
+        try:
+            assert await db.get(mid) is not None
+        finally:
+            await db.close()
+
+
+async def test_run_prune_before_converts_offset_to_utc(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "test.db")
+        db = await SqliteDatabase.create(db_path, deterministic_embed)
+        await db.close()
+
+        await run_prune(
+            db_path,
+            project=None,
+            older_than_days=None,
+            before="2026-12-01T02:00:00+02:00",
+            yes=False,
+        )
+        assert "before=2026-12-01 00:00:00" in capsys.readouterr().out
+
+
 def test_main_prune() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         db_path = str(Path(tmp) / "test.db")

@@ -385,7 +385,7 @@ rekal export   # Export all memories as JSON
 rekal prune    # Bulk-delete memories by scope (dry-run unless --yes)
 ```
 
-`rekal prune` requires at least one filter: `--project NAME`, `--older-than-days N`, or `--before "YYYY-MM-DD HH:MM:SS"`. Without `--yes` it only reports the match count.
+`rekal prune` requires at least one filter: `--project NAME`, `--older-than-days N`, or `--before "YYYY-MM-DD HH:MM:SS"` (UTC unless an offset is given). Without `--yes` it only reports the match count.
 
 ## Architecture (for contributors)
 

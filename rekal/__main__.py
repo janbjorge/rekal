@@ -214,7 +214,19 @@ async def run_prune(
         print(f"Database not found: {db_path}")
         sys.exit(1)
 
-    cutoff = before
+    cutoff = None
+    if before is not None:
+        try:
+            parsed = datetime.fromisoformat(before)
+        except ValueError:
+            print(
+                f"Invalid --before value {before!r}: use YYYY-MM-DD or "
+                '"YYYY-MM-DD HH:MM:SS", optionally with a UTC offset.'
+            )
+            sys.exit(2)
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(UTC)
+        cutoff = parsed.strftime("%Y-%m-%d %H:%M:%S")
     if older_than_days is not None:
         cutoff = (datetime.now(UTC) - timedelta(days=older_than_days)).strftime(
             "%Y-%m-%d %H:%M:%S"
@@ -300,7 +312,12 @@ def prune(
     ] = None,
     before: Annotated[
         str | None,
-        typer.Option(help="Match memories with created_at < ISO timestamp (YYYY-MM-DD HH:MM:SS)"),
+        typer.Option(
+            help=(
+                "Match memories created before this time: YYYY-MM-DD or "
+                '"YYYY-MM-DD HH:MM:SS", optional UTC offset (default UTC)'
+            )
+        ),
     ] = None,
     yes: Annotated[
         bool, typer.Option(help="Actually delete. Without this flag the command is a dry run.")
