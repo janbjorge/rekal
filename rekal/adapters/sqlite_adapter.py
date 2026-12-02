@@ -57,12 +57,12 @@ CREATE TRIGGER IF NOT EXISTS memories_au AFTER UPDATE ON memories BEGIN
     INSERT INTO memories_fts(rowid, content, tags, project)
     VALUES (new.rowid, new.content, new.tags, new.project);
 END;
-"""
 
-VEC_TABLE_SQL = (
-    "CREATE VIRTUAL TABLE IF NOT EXISTS memory_vec USING vec0("
-    "id TEXT PRIMARY KEY, embedding float[%d])"
-)
+CREATE VIRTUAL TABLE IF NOT EXISTS memory_vec USING vec0(
+    id TEXT PRIMARY KEY,
+    embedding float[384]
+);
+"""
 
 
 async def memories_columns(db: aiosqlite.Connection) -> set[str]:
@@ -161,7 +161,7 @@ async def migrate_to_minimal(db: aiosqlite.Connection) -> None:
     await db.execute("DROP INDEX IF EXISTS idx_memories_expires_tier")
 
 
-async def init_connection(db: aiosqlite.Connection, dimensions: int) -> None:
+async def init_connection(db: aiosqlite.Connection) -> None:
     """Load sqlite-vec, migrate old shapes, apply the schema, rebuild FTS."""
     db.row_factory = aiosqlite.Row
     await db.enable_load_extension(True)
@@ -170,7 +170,6 @@ async def init_connection(db: aiosqlite.Connection, dimensions: int) -> None:
     old_shape = "memory_type" in await memories_columns(db)
     await migrate_to_minimal(db)
     await db.executescript(SCHEMA)
-    await db.execute(VEC_TABLE_SQL % dimensions)
     if old_shape:
         # SCHEMA recreated an empty FTS index over the rebuilt table.
         await db.execute("INSERT INTO memories_fts(memories_fts) VALUES('rebuild')")
@@ -247,7 +246,6 @@ class SqliteDatabase:
         db_path: str,
         embed: EmbeddingFunc,
         *,
-        dimensions: int = 384,
         readonly: bool = False,
     ) -> SqliteDatabase:
         if readonly and db_path == ":memory:":
@@ -263,7 +261,7 @@ class SqliteDatabase:
             if readonly:
                 await init_readonly_connection(db)
             else:
-                await init_connection(db, dimensions)
+                await init_connection(db)
         except Exception:
             await db.close()
             raise
@@ -278,7 +276,6 @@ class SqliteDatabase:
         db_path: str,
         embed: EmbeddingFunc,
         *,
-        dimensions: int = 384,
         readonly: bool = False,
     ) -> AsyncIterator[SqliteDatabase]:
         """Context-managed create()/close(): open a DB, close it on exit.
@@ -286,7 +283,7 @@ class SqliteDatabase:
         Lets callers drop the ``db = await create(...); try: ... finally:
         await db.close()`` boilerplate for ``async with session(...) as db:``.
         """
-        db = await SqliteDatabase.create(db_path, embed, dimensions=dimensions, readonly=readonly)
+        db = await SqliteDatabase.create(db_path, embed, readonly=readonly)
         try:
             yield db
         finally:

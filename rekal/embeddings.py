@@ -19,7 +19,6 @@ class FastEmbedder:
     """Lazy-loaded fastembed wrapper. Downloads model on first use."""
 
     model_name: str = "BAAI/bge-small-en-v1.5"
-    dimensions: int = 384
     model: TextEmbedding | None = field(default=None, init=False, repr=False)
 
     def ensure_model(self) -> None:

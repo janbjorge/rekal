@@ -42,9 +42,7 @@ async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
     try:
         if not readonly:
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        db = await SqliteDatabase.create(
-            db_path, embed, dimensions=embed.dimensions, readonly=readonly
-        )
+        db = await SqliteDatabase.create(db_path, embed, readonly=readonly)
     except Exception as exc:  # any open failure degrades, never crashes
         print(f"rekal: cannot open {db_path}: {exc}", file=sys.stderr)
         yield AppContext(db=None, default_project=default_project, weights=weights)

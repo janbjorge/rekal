@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from rekal.config import model_cache_dir
-from rekal.embeddings import FastEmbedder
 
 from .conftest import EMBED_DIMENSIONS, deterministic_embed
 
@@ -35,11 +34,6 @@ def test_deterministic_embed_normalized() -> None:
     floats = struct.unpack(f"{EMBED_DIMENSIONS}f", data)
     norm = sum(f * f for f in floats) ** 0.5
     assert abs(norm - 1.0) < 0.01
-
-
-def test_fast_embedder_dimensions() -> None:
-    embedder = FastEmbedder()
-    assert embedder.dimensions == 384
 
 
 def test_model_cache_dir(monkeypatch: pytest.MonkeyPatch) -> None:

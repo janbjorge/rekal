@@ -66,7 +66,7 @@ No trigger support on virtual tables, so every write path (`store`,
 | Invariant | Enforced by |
 |---|---|
 | Tags are JSON-encoded `list[str]` | `db.store` JSON-encodes; `parse_tags` decodes. Bad JSON falls back to `[]`. |
-| Vector dim matches `memory_vec` declaration | `FastEmbedder.dimensions` passed to `SqliteDatabase.create`. Mismatch → vec0 raises at insert. |
+| Vector dim matches `memory_vec` declaration | `float[384]` is fixed in `SCHEMA` and matches bge-small-en-v1.5. Mismatch → vec0 raises at insert. |
 | Timestamps are `'YYYY-MM-DD HH:MM:SS'` UTC strings | `now_utc()`. Compared lexicographically, which works because the format is fixed-width. |
 | `memory_vec` stays 1:1 with `memories` | Hand-written cascade in every write path (no triggers on virtual tables). |
 
