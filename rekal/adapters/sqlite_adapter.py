@@ -396,8 +396,7 @@ class SqliteDatabase:
                 async for row in cursor:
                     fts_rows[row["id"]] = row["fts_rank"]
 
-        # Merge candidates and fetch full rows; filtering happens in Python
-        # instead of dynamic SQL.
+        # Merge candidates and fetch full rows; filter in Python, no dynamic SQL.
         candidate_ids = set(vec_rows.keys()) | set(fts_rows.keys())
         if not candidate_ids:
             return []
