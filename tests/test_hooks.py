@@ -231,6 +231,9 @@ def test_session_end_spawns_headless_save() -> None:
         assert str(transcript) in argv[1]  # prompt names the transcript
         assert "rekal-save" in argv[1]
         assert "--allowedTools" in argv
+        allowed = argv[argv.index("--allowedTools") + 1].split(",")
+        assert f"Read(/{transcript.parent.as_posix()}/**)" in allowed
+        assert "Read" not in allowed
         assert env_file.read_text() == "1"  # child carries the recursion guard
 
 

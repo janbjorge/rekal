@@ -445,7 +445,10 @@ def hook_session_end(
             "-p",
             hooks.session_end_prompt(transcript),
             "--allowedTools",
-            "Read,mcp__rekal__memory_build_context,mcp__rekal__memory_store",
+            # Unattended run steered by untrusted transcript text: Read only the
+            # transcript's folder ("//" = absolute path in permission rules).
+            f"Read(/{Path(transcript).parent.as_posix()}/**),"
+            "mcp__rekal__memory_build_context,mcp__rekal__memory_store",
             # Extraction is a short bounded task; the cap keeps a confused
             # headless run from burning tokens unattended.
             "--max-turns",
