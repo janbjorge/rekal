@@ -4,9 +4,19 @@ from pathlib import Path
 
 import pytest
 
-SKILL_FILES = sorted((Path(__file__).resolve().parent.parent / "skills").glob("*/SKILL.md"))
+from rekal.adapters.mcp_adapter import INSTRUCTIONS
+
+SKILLS_DIR = Path(__file__).resolve().parent.parent / "skills"
+SKILL_FILES = sorted(SKILLS_DIR.glob("*/SKILL.md"))
 
 
 @pytest.mark.parametrize("path", SKILL_FILES, ids=lambda p: p.parent.name)
 def test_skill_does_not_pass_project(path: Path) -> None:
     assert 'project="' not in path.read_text()
+
+
+def test_usage_skill_is_injection_first() -> None:
+    text = (SKILLS_DIR / "rekal-usage" / "SKILL.md").read_text()
+    assert "EVERY session" not in text
+    assert "only when that block is missing" in text
+    assert "only when that block is missing" in INSTRUCTIONS

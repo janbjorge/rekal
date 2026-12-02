@@ -2,8 +2,8 @@
 name: rekal-usage
 description: >
   Operational guide for rekal memory tools. Precise rules for when/how to call
-  each tool, with exact parameters and decision trees. Use at session start,
-  when onboarding to a rekal workspace, or when user asks "how do I use rekal",
+  each tool, with exact parameters and decision trees. Use when onboarding
+  to a rekal workspace, or when user asks "how do I use rekal",
   "what rekal tools", "help with memory". Trigger: /rekal-usage.
 allowed-tools: mcp__rekal__memory_build_context mcp__rekal__memory_store mcp__rekal__memory_delete
 ---
@@ -21,10 +21,11 @@ You have persistent memory via three rekal MCP tools. Follow these rules exactly
 Admin operations (health report, export, bulk prune) live in the CLI:
 `rekal health`, `rekal export`, `rekal prune`.
 
-## Session start
+## Recall is automatic
 
-Call `memory_build_context(query="<task description>")` before exploring the
-codebase. Read the result before proceeding. Do this EVERY session.
+Relevant memories are injected automatically under '## rekal memory' on each
+prompt. Call `memory_build_context` only when that block is missing and you
+need prior knowledge, or for a different angle mid-task.
 
 ## Recalling
 
