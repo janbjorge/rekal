@@ -5,9 +5,9 @@
 [![CI](https://github.com/janbjorge/rekal/actions/workflows/ci.yml/badge.svg)](https://github.com/janbjorge/rekal/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/janbjorge/rekal/blob/main/LICENSE)
 
-Long-term memory for AI coding agents, in one SQLite file on your machine. No cloud, no API keys.
+Long-term memory for AI coding agents, stored in one SQLite file on your machine.
 
-rekal is an [MCP](https://modelcontextprotocol.io) server that gives coding agents memory across sessions. As your agent works, it stores durable facts in rekal: your preferences, decisions about the project, things it took effort to find out. In later sessions, rekal recalls the facts that match the task at hand.
+rekal is an [MCP](https://modelcontextprotocol.io) server. As your agent works, it stores durable facts in rekal, such as your preferences, decisions about the project, and things it took effort to find out. In later sessions, rekal recalls the facts that match the current task.
 
 ```text
 Session 1    You:    I prefer Ruff over Black.
@@ -20,10 +20,10 @@ Session 47   You:    Set up linting for this repo.
 
 ## Highlights
 
-- Storage, search, and embeddings all run locally. rekal makes no network calls apart from a one-time download of the embedding model.
+- rekal computes embeddings locally, so it needs no cloud service or API key. Its only network call is a one-time download of the embedding model.
 - Each recall blends BM25 keyword match, vector similarity, and recency into one score, so exact identifiers and paraphrased questions both find the right memory.
 - The MCP surface is three tools, which keeps tool schemas cheap in the agent's context. Admin tasks live in the CLI.
-- Works with any MCP client, including Claude Code, Codex CLI, OpenCode, and Cursor.
+- Any MCP client works, including Claude Code, Codex CLI, OpenCode, and Cursor.
 - In Claude Code, a plugin injects matching memories into every prompt and saves durable facts before compaction and at session end.
 
 ## Install
@@ -50,11 +50,11 @@ Then add `"autoMemoryEnabled": false` to `~/.claude/settings.json` and restart C
 }
 ```
 
-`--scope user` loads rekal in every project. Without it, Claude Code registers the server in local scope, and it loads only in the project where you ran the command ([MCP scopes](https://code.claude.com/docs/en/mcp#mcp-installation-scopes)).
+Without `--scope user`, Claude Code registers the server in local scope, which loads it only in the project where you ran the command ([MCP scopes](https://code.claude.com/docs/en/mcp#mcp-installation-scopes)).
 
 The plugin's hooks run rekal through `uvx`, so `uv` must be on your `PATH` even if you installed rekal with pip.
 
-Claude Code's built-in auto memory ([settings](https://code.claude.com/docs/en/settings)) loads its own notes into the context ([context window](https://code.claude.com/docs/en/context-window)), and the agent tends to favor them over rekal. Those notes are a flat file that cannot be searched, deduplicated, or ranked. The plugin cannot turn this setting off for you, because a plugin's settings can only set `agent` and `subagentStatusLine` ([plugins](https://code.claude.com/docs/en/plugins)). If you leave it on, the plugin's file hooks still steer the agent back to rekal, but every redirect costs a turn.
+Claude Code's built-in auto memory ([settings](https://code.claude.com/docs/en/settings)) loads its own notes into the context ([context window](https://code.claude.com/docs/en/context-window)), and the agent tends to favor them over rekal. Those notes are a flat file that cannot be searched, deduplicated, or ranked. The plugin cannot turn this setting off for you, because a plugin's settings can only set `agent` and `subagentStatusLine` ([plugins](https://code.claude.com/docs/en/plugins)). If you leave it on, the plugin's `PreToolUse` hooks still steer the agent back to rekal, but every redirect costs a turn.
 
 ### What the plugin does
 
