@@ -103,8 +103,9 @@ scores every survivor in Python.
    `vec_distance_l2`, order by distance, `LIMIT limit × 3`. Yields
    `{id: distance}` plus the row.
 2. **FTS lookup**: `quote_fts(query)`, then `memories_fts MATCH ?`
-   filtered by `m.project IS ?`, ordered by rank, `LIMIT limit × 3`. Yields
-   `{id: bm25}` plus the row. Skipped
+   filtered by `m.project IS ?`, ordered by `bm25(memories_fts, 1.0, 1.0, 0.0)`
+   (project has weight 0: a prompt naming the project adds no keyword score),
+   `LIMIT limit × 3`. Yields `{id: bm25}` plus the row. Skipped
    entirely if the query has no usable tokens.
 3. **Union**: `candidate_ids = vec_ids ∪ fts_ids`. Empty union returns
    `[]` immediately.

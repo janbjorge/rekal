@@ -382,16 +382,17 @@ class SqliteDatabase:
                 vec_rows[row["id"]] = (row_to_memory(row), row["distance"])
 
         # FTS search: candidate rows + BM25 scores, same project filter.
+        # bm25 weight 0 on project: the filter already pins it, a prompt naming it must not match.
         fts_query = quote_fts(query)
         fts_rows: dict[str, tuple[MemoryResult, float]] = {}
         if fts_query:
             async with self.db.execute(
                 """
-                SELECT m.*, memories_fts.rank AS fts_rank
+                SELECT m.*, bm25(memories_fts, 1.0, 1.0, 0.0) AS fts_rank
                 FROM memories_fts
                 JOIN memories m ON m.rowid = memories_fts.rowid
                 WHERE memories_fts MATCH ? AND m.project IS ?
-                ORDER BY memories_fts.rank
+                ORDER BY fts_rank
                 LIMIT ?
                 """,
                 (fts_query, project, limit * 3),

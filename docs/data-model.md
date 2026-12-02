@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS memories (
 
 External-content FTS5 table over `content`, `tags`, `project`, kept in
 sync by three triggers (`memories_ai` / `memories_ad` / `memories_au`).
+Search ranks with `bm25(memories_fts, 1.0, 1.0, 0.0)`: `project` has weight 0.
 
 ### `memory_vec`
 

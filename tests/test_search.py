@@ -8,6 +8,7 @@ import struct
 import pytest
 
 from rekal.adapters.sqlite_adapter import SqliteDatabase
+from rekal.config import DEFAULT_MIN_RELEVANCE
 from rekal.scoring import ScoringWeights
 
 VEC_ONLY = ScoringWeights(w_fts=0.0, w_vec=1.0, w_recency=0.0)
@@ -248,3 +249,26 @@ async def test_search_vec_relevance_is_l2_on_unit_vectors() -> None:
         assert hits[0].relevance == pytest.approx(expected, abs=1e-6)
     finally:
         await db.close()
+
+
+async def test_search_project_name_in_prompt_does_not_match_every_memory(
+    db: SqliteDatabase,
+) -> None:
+    topics = [
+        "database migrations",
+        "css layout",
+        "deploy pipeline",
+        "unit tests",
+        "logging setup",
+    ]
+    for proj in ["api", "web", "infra", "mobile", "docs"]:
+        for i in range(20):
+            await db.store(f"note {i} about {topics[i % 5]} zz{proj}{i}", project=proj)
+    target = await db.store("rate limiting uses a token bucket", project="api")
+    hits = await db.search(
+        "please add rate limiting to the api",
+        project="api",
+        weights=ScoringWeights(),
+        min_relevance=DEFAULT_MIN_RELEVANCE,
+    )
+    assert [m.id for m in hits] == [target]
