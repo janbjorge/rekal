@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 
 def default_db_path() -> str:
@@ -68,7 +68,7 @@ class FileScoring(BaseModel):
     w_fts: float | None = None
     w_vec: float | None = None
     w_recency: float | None = None
-    half_life: float | None = None
+    half_life: float | None = Field(default=None, gt=0)
     min_relevance: float | None = None
 
 

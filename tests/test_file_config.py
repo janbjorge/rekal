@@ -108,3 +108,10 @@ def test_load_file_config_min_relevance_key() -> None:
         assert loaded["min_relevance"] == 0.2
         # The scoring-weights model ignores the extra key.
         assert resolve_weights(loaded).w_fts == 0.4
+
+
+def test_load_file_config_rejects_non_positive_half_life() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = Path(tmp) / "config.yml"
+        cfg.write_text("scoring:\n  half_life: 0\n")
+        assert "half_life" not in load_file_config(cfg)
