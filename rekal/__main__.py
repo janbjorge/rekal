@@ -148,8 +148,7 @@ def render_recall(
 async def recall_memories(
     db_path: str, *, project: str | None, query: str | None, limit: int, readonly: bool
 ) -> list[MemoryResult]:
-    """Fetch memories for recall. A missing DB yields ``[]``; recall never
-    treats an absent DB as an error, unlike health/export.
+    """Fetch memories for recall. A missing DB yields ``[]`` (health/export error instead).
 
     ``readonly`` is resolved ONCE by the caller and used for both the DB open
     here and the render there, so the two can never disagree."""
