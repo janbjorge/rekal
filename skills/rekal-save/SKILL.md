@@ -88,8 +88,7 @@ memory_store(
 A fresh agent with zero conversation context reads this content. It must make complete sense alone.
 
 ```
-Good: "User prefers Ruff over Black for formatting because it's faster
-       and handles import sorting in a single tool"
+Good: "Ruff > Black. Faster + handles import sort."
 Bad:  "User prefers Ruff"               (missing the why)
 Bad:  "As discussed, switch to Ruff"     (references conversation)
 Bad:  "The formatter preference"         (meaningless alone)

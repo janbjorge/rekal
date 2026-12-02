@@ -99,7 +99,11 @@ BAD:  "User prefers Ruff over Black for formatting because it's faster and handl
 GOOD: "Ruff > Black. Faster + handles import sort."
 ```
 
-One memory = one distilled, compressed fact. 1-2 sentences max. Must be **self-contained**: fresh agent with zero context must understand it.
+Default memory = one Fact: one distilled, compressed, **self-contained** fact, 1-2 sentences; a fresh agent with zero context must understand it.
+
+Exception: a **Brief** summarizes a whole subsystem in ONE memory (350-500 words: headline with 8-12 search keywords, mechanism narrative, final "Deviations:" section), tagged `brief`.
+
+Every claim about code carries an inline anchor `(relative/path.py:LINE symbol)` with line numbers verified this session; unanchored claims get re-verified.
 
 ```
 Bad:  "Use Ruff"                     (no reasoning)

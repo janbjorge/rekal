@@ -224,7 +224,7 @@ The cost of a missing memory (user repeats themselves, agent makes wrong assumpt
 ### What NOT to extract
 
 - Verbatim content from CLAUDE.md or AGENTS.md. Those are loaded every session. DO synthesize cross-cutting knowledge that spans multiple files into single memories.
-- Individual function signatures or line numbers: trivially re-discoverable
+- Bare function signatures or line counts: trivially re-discoverable. Code claims need an inline anchor `(relative/path.py:LINE symbol)` verified this session.
 - Boilerplate from templates (default CI configs, standard Dockerfile patterns)
 - Version numbers that change frequently (pin knowledge to concepts, not versions)
 - License text, badges, marketing copy
@@ -252,10 +252,10 @@ Recall results?
 Every memory must be **self-contained**. A fresh agent with zero context reads it.
 
 ```
-Good: "rekal uses three-layer architecture: MCP adapter (mcp_adapter.py) creates
-      FastMCP server and manages lifespan → tool modules in adapters/tools/ are
-      thin @mcp.tool() wrappers → SqliteDatabase dataclass holds all SQL queries.
-      New tool = add method to SqliteDatabase + thin wrapper in tools/*.py."
+Good: "acme-shop layers: HTTP handlers (shop/api/routes.py:12 register_routes)
+      call services (shop/services/orders.py:30 OrderService), which are the
+      only code touching the DB layer (shop/db/store.py:8 Store, all SQL).
+      New endpoint = handler in routes.py + method on the service."
 
 Bad:  "Three-layer architecture"          (too vague)
 Bad:  "See AGENTS.md for architecture"    (not self-contained)
