@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import aiosqlite
 import sqlite_vec
 
-from rekal.models import ContextResult, HealthReport, MemoryResult
+from rekal.models import HealthReport, MemoryResult
 from rekal.scoring import RawScores, ScoringWeights, combine_scores, relevance
 
 if TYPE_CHECKING:
@@ -550,23 +550,3 @@ class SqliteDatabase:
             newest_memory=newest,
             memories_by_project=by_project,
         )
-
-    # ── Recall ───────────────────────────────────────────────────────
-
-    async def build_context(
-        self,
-        query: str,
-        *,
-        project: str | None = None,
-        limit: int = 10,
-        weights: ScoringWeights,
-        min_score: float = 0.0,
-    ) -> ContextResult:
-        memories = await self.search(
-            query,
-            limit=limit,
-            project=project,
-            weights=weights,
-            min_score=min_score,
-        )
-        return ContextResult(query=query, memories=memories)

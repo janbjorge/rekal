@@ -33,14 +33,14 @@ async def memory_build_context(
     if db is None:
         return CompactContext(query=query, memories=[])
     resolved_project = resolve_project(ctx, project)
-    result = await db.build_context(
+    memories = await db.search(
         query,
         project=resolved_project,
         limit=limit,
         weights=ctx.request_context.lifespan_context.weights,
         min_score=min_score,
     )
-    return result.compact()
+    return CompactContext(query=query, memories=[m.compact() for m in memories])
 
 
 async def memory_store(

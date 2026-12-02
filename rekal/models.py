@@ -50,14 +50,3 @@ class CompactContext(BaseModel):
 
     query: str
     memories: list[CompactMemory]
-
-
-class ContextResult(BaseModel):
-    query: str
-    memories: list[MemoryResult]
-
-    def compact(self) -> CompactContext:
-        return CompactContext(
-            query=self.query,
-            memories=[m.compact() for m in self.memories],
-        )

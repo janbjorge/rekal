@@ -93,21 +93,6 @@ async def test_search_min_score_boundary_inclusive(db: SqliteDatabase) -> None:
     assert [r.id for r in again] == [r.id for r in hits]
 
 
-async def test_build_context(db: SqliteDatabase) -> None:
-    await db.store("Context memory about parsers")
-    result = await db.build_context("parsers", weights=ScoringWeights())
-    assert result.query == "parsers"
-    assert len(result.memories) == 1
-
-
-async def test_build_context_min_score(db: SqliteDatabase) -> None:
-    await db.store("Context floor memory about parsers")
-    kept = await db.build_context("parsers", weights=ScoringWeights(), min_score=0.0)
-    dropped = await db.build_context("parsers", weights=ScoringWeights(), min_score=1.0)
-    assert len(kept.memories) > 0
-    assert dropped.memories == []
-
-
 async def test_search_min_relevance_excludes_weak_matches(db: SqliteDatabase) -> None:
     await db.store("Relevance gate memory about interpreters")
     # relevance is capped below 1.0 for any non-identical text (vec distance
