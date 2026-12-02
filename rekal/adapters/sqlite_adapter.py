@@ -193,10 +193,14 @@ async def init_readonly_connection(db: aiosqlite.Connection) -> None:
     await db.execute("PRAGMA query_only = ON")
 
 
+# shortcut: first 128 unique tokens, bm25 cost grows with phrases (7.6k words: 16s), raise if lossy
+FTS_MAX_TOKENS = 128
+
+
 def quote_fts(query: str) -> str:
-    """Quote each token as FTS5 literal text and OR them so BM25 ranks partial matches."""
-    tokens = query.replace('"', " ").replace("\x00", "").split()
-    return " OR ".join(f'"{t}"' for t in tokens)
+    """Quote the first FTS_MAX_TOKENS unique tokens as FTS5 literals, OR-joined for BM25."""
+    tokens = list(dict.fromkeys(query.replace('"', " ").replace("\x00", "").split()))
+    return " OR ".join(f'"{t}"' for t in tokens[:FTS_MAX_TOKENS])
 
 
 def now_utc() -> str:

@@ -153,7 +153,16 @@ def test_only_special_chars() -> None:
 def test_very_long_query() -> None:
     long = " ".join(["word"] * 1000)
     result = quote_fts(long)
-    assert result.count('"word"') == 1000
+    assert result == '"word"'
+
+
+def test_duplicates_dropped_in_first_occurrence_order() -> None:
+    assert quote_fts("b a b c a") == '"b" OR "a" OR "c"'
+
+
+def test_distinct_tokens_capped_at_first_128() -> None:
+    result = quote_fts(" ".join(f"t{i}" for i in range(1000)))
+    assert result == " OR ".join(f'"t{i}"' for i in range(128))
 
 
 # ── Output is always valid FTS5 ───────────────────────────────────────────────
