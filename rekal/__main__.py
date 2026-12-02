@@ -214,6 +214,10 @@ async def run_prune(
         print(f"Database not found: {db_path}")
         sys.exit(1)
 
+    if before is not None and older_than_days is not None:
+        print("--before and --older-than-days cannot be combined; pass only one.")
+        sys.exit(2)
+
     cutoff = None
     if before is not None:
         try:

@@ -438,3 +438,27 @@ def test_main_export() -> None:
         ):
             main()
         assert e.value.code in (0, None)
+
+
+async def test_run_prune_rejects_before_with_older_than_days() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "test.db")
+        db = await SqliteDatabase.create(db_path, deterministic_embed)
+        mid = await db.store("Keep", project="p")
+        await db.db.execute(
+            "UPDATE memories SET created_at = ? WHERE id = ?", ("2026-06-01 00:00:00", mid)
+        )
+        await db.db.commit()
+        await db.close()
+
+        with pytest.raises(SystemExit) as exc:
+            await run_prune(
+                db_path, project=None, older_than_days=30, before="2026-01-01", yes=True
+            )
+        assert exc.value.code == 2
+
+        db = await SqliteDatabase.create(db_path, deterministic_embed)
+        try:
+            assert await db.get(mid) is not None
+        finally:
+            await db.close()

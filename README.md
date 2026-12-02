@@ -183,7 +183,7 @@ The server registers only `memory_build_context` when `REKAL_READONLY=1` is set 
 | `rekal export` | Dumps all memories as JSON. |
 | `rekal prune` | Deletes memories in bulk by project or age. |
 
-`rekal prune` needs at least one filter: `--project NAME`, `--older-than-days N`, or `--before "YYYY-MM-DD HH:MM:SS"` (UTC unless you give an offset). Without `--yes` it only reports how many memories match.
+`rekal prune` needs at least one filter: `--project NAME`, `--older-than-days N`, or `--before "YYYY-MM-DD HH:MM:SS"` (UTC unless you give an offset). `--before` and `--older-than-days` cannot be combined. Without `--yes` it only reports how many memories match.
 
 The commands read `$REKAL_DB_PATH`, falling back to `~/.rekal/memory.db`. To point `recall`, `health`, `export`, or `prune` at another file, run `rekal --db PATH <command>`.
 
