@@ -269,7 +269,7 @@ Check that `autoMemoryEnabled` is `false` in `~/.claude/settings.json`, and that
 
 ### No memories show up in Claude Code
 
-Memories arrive with your first prompt, not at session start, and only when one clears the relevance floor. Run `rekal recall --query "<your prompt>"` to see what the hook would inject. If that prints memories but the session gets none, check that `uv` is on the `PATH` that Claude Code's hooks see, and that `REKAL_PROJECT` and `REKAL_DB_PATH` are set where the hooks can read them (see [Environment variables](#environment-variables)).
+Memories arrive with your first prompt, not at session start, and only when one clears the relevance floor. Run `rekal recall --query "<your prompt>"` to see what the hook would inject; add `--project <name>` if `REKAL_PROJECT` is set in Claude Code's `settings.json` rather than in your shell, since without it the search misses project memories. If that prints memories but the session gets none, check that `uv` is on the `PATH` that Claude Code's hooks see, and that `REKAL_PROJECT` and `REKAL_DB_PATH` are set where the hooks can read them (see [Environment variables](#environment-variables)).
 
 ### Memories are not stored
 
