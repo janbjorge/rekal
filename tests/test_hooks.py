@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
+import struct
 import tempfile
 import time
 from pathlib import Path
@@ -356,3 +358,37 @@ def test_user_prompt_min_relevance_gate_injects_nothing(
             )
         assert result.exit_code == 0
         assert result.stdout.strip() == ""
+
+
+def moderate_cosine_embed(text: str) -> bytes:
+    # Unit vectors: the query is e0, every other text sits at cosine 0.8 to it.
+    # L2 = sqrt(2 - 2*0.8) ~ 0.632, vec = 1 - L2 ~ 0.368, relevance ~ 0.184.
+    cos = 1.0 if text == "alphaquery" else 0.8
+    vec = [0.0] * 384
+    vec[0] = cos
+    vec[1] = math.sqrt(1.0 - cos * cos)
+    return struct.pack("384f", *vec)
+
+
+def test_user_prompt_injects_old_moderate_match() -> None:
+    # Same scenario as the MCP tool test: age must not gate the hook.
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "test.db")
+
+        async def seed() -> None:
+            db = await SqliteDatabase.create(db_path, moderate_cosine_embed)
+            try:
+                await db.store("zzzmemory")
+                await db.db.execute("UPDATE memories SET created_at = '2000-01-01 00:00:00'")
+                await db.db.commit()
+            finally:
+                await db.close()
+
+        asyncio.run(seed())
+        with patch("rekal.embeddings.FastEmbedder", lambda: moderate_cosine_embed):
+            result = runner.invoke(
+                app,
+                ["--db", db_path, "hook", "user-prompt-submit"],
+                input=json.dumps({"prompt": "alphaquery"}),
+            )
+        assert "zzzmemory" in injected_context(result, "UserPromptSubmit")

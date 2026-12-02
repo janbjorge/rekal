@@ -250,7 +250,7 @@ cheap in the agent's context and leaves no ambiguity about which tool to call:
 
 | Tool | Purpose |
 |------|---------|
-| `memory_build_context` | Recall: hybrid search over stored memories. Results below the relevance floor (`min_score`, default 0.25) are dropped |
+| `memory_build_context` | Recall: hybrid search over stored memories. Results below the relevance floor (`min_score`, default 0.0625, ignores age) are dropped |
 | `memory_store` | Store a distilled durable memory with project and tags. Pass `replaces=<old_id>` to update an existing memory instead of creating a near-duplicate |
 | `memory_delete` | Remove a memory by ID |
 
@@ -303,7 +303,7 @@ Every recall runs two parallel lookups, merges candidates, then scores:
 
 ```
 score = w_fts × (1 - e^BM25)                        ← keyword relevance    (default 0.4)
-      + w_vec × (1 - cosine_distance)                 ← semantic similarity  (default 0.4)
+      + w_vec × (1 - L2 distance)                     ← semantic similarity  (default 0.4)
       + w_recency × exp(-0.693 × days/half_life)      ← recency              (default 0.2, 30-day half-life)
 ```
 
@@ -328,17 +328,17 @@ scoring:
   w_vec: 0.3
   w_recency: 0.1
   half_life: 14.0
-  min_relevance: 0.0   # hook-injection gate, see below
+  min_relevance: 0.0625   # hook-injection gate, see below
 ```
 
-**`min_relevance`** (default `0.0`, off; env `REKAL_MIN_RELEVANCE` overrides)
+**`min_relevance`** (default `0.0625`; `0` turns it off; env `REKAL_MIN_RELEVANCE` overrides)
 gates what the recall hooks inject. It floors the *recency-free* part of the
 score (keywords + vectors only), so freshness can never push a weak match
 into your context: when the best hit falls below the floor, the hook injects
 nothing at all rather than a tangential memory. Benchmarking confirmed that
 off-topic injection can be worse than none, but harmful and useful recalls
-overlapped at the same relevance scores. The calibrated global default
-therefore stays off; see [the calibration](benchmarks/CALIBRATION.md).
+overlapped at the same relevance scores, so the default is a low floor that
+replaces the old hybrid 0.25 cut without the age penalty; see [the calibration](benchmarks/CALIBRATION.md).
 
 </details>
 

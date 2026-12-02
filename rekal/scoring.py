@@ -40,7 +40,7 @@ def normalize_fts(score: float) -> float:
 
 
 def normalize_vec(distance: float) -> float:
-    """Normalize vector cosine distance to similarity in [0, 1]."""
+    """Normalize vec0 L2 distance (unit vectors, 0..2) to similarity in [0, 1]."""
     return max(0.0, 1.0 - distance)
 
 

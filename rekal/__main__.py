@@ -161,11 +161,10 @@ async def recall_memories(
     async with SqliteDatabase.session(db_path, FastEmbedder(), readonly=readonly) as db:
         if query:
             # Query path embeds the query and runs hybrid search directly.
-            # min_score keeps low-signal hits out of every prompt;
-            # min_relevance is the injection gate: when the best match is
-            # weak, injecting NOTHING (the turn degrades to cold) beats
-            # injecting a tangential brief that sends the model on extra
-            # verification work.
+            # min_relevance is the injection gate, floored on recency-free
+            # relevance: when the best match is weak, injecting NOTHING (the
+            # turn degrades to cold) beats injecting a tangential brief that
+            # sends the model on extra verification work.
             from rekal.config import find_config_file, load_file_config, resolve_min_relevance
             from rekal.scoring import resolve_weights
 
@@ -175,7 +174,6 @@ async def recall_memories(
                 limit=limit,
                 project=project,
                 weights=resolve_weights(file_config),
-                min_score=0.25,
                 min_relevance=resolve_min_relevance(file_config),
             )
         # No query (CLI `recall` without --query): recency-ordered, no

@@ -101,6 +101,6 @@ the old data intact and retries cleanly on the next open.
 2. `quote_fts(query)`; FTS lookup, also project-filtered, `LIMIT limit × 3` (skipped when the
    query has no usable tokens).
 3. Union candidates; rows come from the lookups (`m.project IS ?` in SQL).
-4. Score (`combine_scores`), drop below `min_score`, sort, take `limit`.
+4. Score (`combine_scores`), drop below `min_score` / `min_relevance`, sort, take `limit`.
 
 Scoring internals: [docs/scoring.md](scoring.md).

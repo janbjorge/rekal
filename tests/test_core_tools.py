@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import struct
 from dataclasses import dataclass
 from typing import cast
 
@@ -138,3 +140,27 @@ async def test_memory_build_context_tool_uses_session_weights(db: SqliteDatabase
         min_score=0.0,
     )
     assert default.memories[0].score != weighted.memories[0].score
+
+
+def moderate_cosine_embed(text: str) -> bytes:
+    # Unit vectors: the query is e0, every other text sits at cosine 0.8 to it.
+    # L2 = sqrt(2 - 2*0.8) ~ 0.632, vec = 1 - L2 ~ 0.368, relevance ~ 0.184.
+    cos = 1.0 if text == "alphaquery" else 0.8
+    vec = [0.0] * 384
+    vec[0] = cos
+    vec[1] = math.sqrt(1.0 - cos * cos)
+    return struct.pack("384f", *vec)
+
+
+async def test_memory_build_context_default_floor_ignores_age() -> None:
+    # Moderate semantic match, no keyword overlap, decades old: freshness is ~0,
+    # so the hybrid score is ~0.15. The default floor must judge relevance only.
+    db = await SqliteDatabase.create(":memory:", moderate_cosine_embed)
+    try:
+        await db.store("zzzmemory")
+        await db.db.execute("UPDATE memories SET created_at = '2000-01-01 00:00:00'")
+        await db.db.commit()
+        result = await memory_build_context(_ctx(db), "alphaquery")
+        assert [m.content for m in result.memories] == ["zzzmemory"]
+    finally:
+        await db.close()

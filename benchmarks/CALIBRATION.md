@@ -13,6 +13,11 @@ nonzero floor that removes the sqlmodel harm also removes a measured win.
 Counterfactual sweeps over the recorded runs did not find a floor that
 improved pooled median cost.
 
+Update 2026-12-02: the default is now `0.0625`. It replaces the hybrid
+`min_score=0.25` floor (0.8 * relevance + 0.2 = 0.25 for a brand-new memory),
+which dropped old memories regardless of relevance. The sweep above ran with
+that hybrid floor still in place.
+
 This is a calibrated default, not an uncalibrated placeholder. Revisit it
 after the benchmark matrix covers more repositories.
 

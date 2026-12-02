@@ -8,6 +8,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from pydantic import Field
 
 from rekal.adapters.app_context import AppContext
+from rekal.config import DEFAULT_MIN_RELEVANCE
 from rekal.models import CompactContext
 
 
@@ -25,8 +26,13 @@ async def memory_build_context(
     limit: Annotated[int, Field(description="Max memories to include")] = 10,
     min_score: Annotated[
         float,
-        Field(description="Drop results scoring below this relevance floor (0.0-1.0)."),
-    ] = 0.25,
+        Field(
+            description=(
+                "Drop results below this relevance floor (0.0-1.0). The floor "
+                "ignores age: an old memory is kept if it matches the query."
+            )
+        ),
+    ] = DEFAULT_MIN_RELEVANCE,
 ) -> CompactContext:
     """Recall memories relevant to a query via hybrid FTS + vector + recency search."""
     db = ctx.request_context.lifespan_context.db
@@ -38,7 +44,7 @@ async def memory_build_context(
         project=resolved_project,
         limit=limit,
         weights=ctx.request_context.lifespan_context.weights,
-        min_score=min_score,
+        min_relevance=min_score,
     )
     return CompactContext(query=query, memories=[m.compact() for m in memories])
 

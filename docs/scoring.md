@@ -16,7 +16,7 @@ method in `rekal/adapters/sqlite_adapter.py`.
 
 ```
 score = w_fts     × normalize_fts(bm25)
-      + w_vec     × normalize_vec(cosine_distance)
+      + w_vec     × normalize_vec(l2_distance)
       + w_recency × normalize_recency(age_days, half_life)
 ```
 
@@ -35,7 +35,7 @@ are relative knobs, not probabilities.
 | Signal | Catches | Misses | Default weight |
 |---|---|---|---|
 | **FTS (BM25)** | exact keywords, identifiers, rare tokens | synonyms, paraphrase | 0.4 |
-| **Vector (cosine)** | semantic similarity, paraphrase | exact identifiers, typos | 0.4 |
+| **Vector (L2)** | semantic similarity, paraphrase | exact identifiers, typos | 0.4 |
 | **Recency** | "what did we just decide" | nothing; it's a tiebreaker, not a matcher | 0.2 |
 
 Keywords and vectors cover each other's blind spots; recency breaks ties
@@ -62,14 +62,16 @@ match*. `1 - e^score` maps that to `(0, 1)`: a very negative score → ~1.0, a
 score near 0 → ~0.0 (stop-word-only matches count for almost nothing), and
 any non-negative score (no real signal) is floored to 0.0.
 
-### `normalize_vec(distance)`: cosine distance → similarity
+### `normalize_vec(distance)`: L2 distance → similarity
 
 ```python
 return max(0.0, 1.0 - distance)
 ```
 
-sqlite-vec returns cosine **distance** (0 = identical). Similarity is
-`1 - distance`, clamped at 0 so a distance > 1 can't go negative.
+`memory_vec` is a vec0 table with the default L2 metric, so sqlite-vec
+returns the L2 **distance** between unit vectors (0 = identical, range 0..2).
+Similarity is `1 - distance`, clamped at 0 so a distance > 1 can't go negative.
+Good real-model matches land around 0.12-0.28.
 
 ### `normalize_recency(days, half_life)`: exponential decay
 
@@ -217,23 +219,25 @@ Set team-wide defaults in `.rekal/config.yml` (committed).
 - **Over-fetch is not a floor.** `limit × 3` candidates per lookup, then
   `min_score` / `min_relevance` can still leave fewer than `limit` results.
 - **Relevance floor.** `search` takes `min_score` (default 0.0 at the DB
-  layer); results scoring below it are dropped before the limit cut. The
-  MCP tools and hook injection default to `min_score=0.25` so weak hits
-  don't ride along into context. Pass `min_score=0.0` to see everything.
+  layer); results scoring below it are dropped before the limit cut. It
+  includes freshness, so neither the MCP tool nor the hook uses it; both
+  floor on `min_relevance` instead (next item).
 - **Injection gate (`min_relevance`).** `search` also takes
-  `min_relevance` (default 0.0, off), floored against the *recency-free*
+  `min_relevance` (default 0 at the DB layer), floored against the *recency-free*
   relevance: `(w_fts × fts + w_vec × vec) / (w_fts + w_vec)`. Unlike
   `min_score`, freshness cannot lift a weak match over this floor, and
   normalizing by the fts+vec weight mass keeps the value meaningful under
-  any weight config. Only the hook-injection path applies it (config key
-  `scoring.min_relevance`, env `REKAL_MIN_RELEVANCE` wins): when every hit
+  any weight config. Hook injection applies it with default
+  `DEFAULT_MIN_RELEVANCE = 0.0625` (config key `scoring.min_relevance`, env
+  `REKAL_MIN_RELEVANCE` wins; 0 turns it off), and `memory_build_context`
+  applies it through its `min_score` parameter with the same default: when every hit
   falls below the floor the hook injects nothing, because benchmarking
   showed an off-topic injected memory costs more than no memory at all.
-  The global default remains 0.0 after calibration: harmful and useful
-  recalls overlapped, and no tested nonzero floor improved pooled median
-  cost. See [`benchmarks/CALIBRATION.md`](../benchmarks/CALIBRATION.md).
-  Agent-initiated `memory_build_context` is not gated: an agent that asks
-  to see results gets them, scores included.
+  0.0625 equals the old 0.25 hybrid cut for a brand-new memory, but
+  old memories no longer fall out. Harmful and useful recalls overlapped in
+  calibration, so the floor is deliberately low. See [`benchmarks/CALIBRATION.md`](../benchmarks/CALIBRATION.md).
+  An agent can pass `min_score=0` to `memory_build_context` to see
+  everything, scores included.
 - **Replaced rows never appear.** `memory_store(replaces=<old_id>)`
   deletes the old row outright; there is no superseded-but-lingering
   state.

@@ -79,9 +79,9 @@ def test_resolve_weights_defaults() -> None:
 # ── resolve_min_relevance ────────────────────────────────────────────
 
 
-def test_resolve_min_relevance_default_off() -> None:
-    assert resolve_min_relevance() == 0.0
-    assert resolve_min_relevance({}) == 0.0
+def test_resolve_min_relevance_default_floor() -> None:
+    assert resolve_min_relevance() == 0.0625
+    assert resolve_min_relevance({}) == 0.0625
 
 
 def test_resolve_min_relevance_from_file_config() -> None:

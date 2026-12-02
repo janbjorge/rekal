@@ -30,11 +30,12 @@ def resolve_readonly(db_path: str) -> bool:
     return Path(db_path).exists() and not os.access(db_path, os.W_OK)
 
 
-# Injection relevance floor, OFF by default. Calibration against pydantic and
-# sqlmodel found harmful and useful recalls with overlapping relevance scores,
-# so no nonzero global floor improved pooled median cost. Revisit after the
-# benchmark matrix covers more repositories (benchmarks/CALIBRATION.md).
-DEFAULT_MIN_RELEVANCE = 0.0
+# Recency-free relevance floor for hook injection and memory_build_context.
+# 0.0625 replaces the old 0.25 floor on the hybrid score: for a brand-new
+# memory 0.8 * relevance + 0.2 = 0.25 at this value, but age no longer
+# matters. REKAL_MIN_RELEVANCE and config `min_relevance` override; 0 turns it
+# off (benchmarks/CALIBRATION.md).
+DEFAULT_MIN_RELEVANCE = 0.0625
 
 
 def resolve_min_relevance(file_config: dict[str, float] | None = None) -> float:

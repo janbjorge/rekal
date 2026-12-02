@@ -29,7 +29,7 @@ codebase. Read the result before proceeding. Do this EVERY session.
 ## Recalling
 
 Queries go through hybrid search: BM25 keywords + vector similarity + recency
-decay. Results below `min_score` (default 0.25) are dropped, so an empty
+decay. Results below the `min_score` relevance floor (default 0.0625, ignores age) are dropped, so an empty
 result means "nothing relevant", not "nothing stored".
 
 **Do:** Use natural language with domain terms.
