@@ -416,3 +416,14 @@ def test_user_prompt_scopes_recall_to_env_project(monkeypatch: pytest.MonkeyPatc
         ctx = injected_context(result, "UserPromptSubmit")
         assert "Ruff over Black" in ctx
         assert "(project: proj)" in ctx
+
+
+@pytest.mark.parametrize("command", ["block-memory-writes", "redirect-memory-reads"])
+@pytest.mark.parametrize(
+    "stdin",
+    ["", "not json", "[]", '{"tool_input": "x"}', '{"tool_input": {"file_path": 7}}'],
+)
+def test_pretooluse_hooks_ignore_unusable_stdin(command: str, stdin: str) -> None:
+    result = runner.invoke(app, ["hook", command], input=stdin)
+    assert result.exit_code == 0
+    assert result.stdout == ""

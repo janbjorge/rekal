@@ -360,21 +360,24 @@ def recall_text(
     return render_recall(memories, project=project, fmt="text", readonly=readonly) or None
 
 
-def read_prompt() -> str | None:
+def read_hook_input() -> dict[str, object]:
+    """Hook JSON from stdin; {} when it is missing, malformed, or not an object."""
     try:
         data = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
-        return None
-    if not isinstance(data, dict):
-        return None
-    prompt = data.get("prompt")
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def read_prompt() -> str | None:
+    prompt = read_hook_input().get("prompt")
     return prompt if isinstance(prompt, str) and prompt else None
 
 
 def deny_if_memory_file(reason: str) -> None:
-    data = json.load(sys.stdin)
-    path = data.get("tool_input", {}).get("file_path", "")
-    if path and hooks.is_memory_file(path):
+    tool_input = read_hook_input().get("tool_input")
+    path = tool_input.get("file_path") if isinstance(tool_input, dict) else None
+    if isinstance(path, str) and path and hooks.is_memory_file(path):
         emit(hooks.deny_payload(reason))
 
 
@@ -409,13 +412,7 @@ def hook_user_prompt_submit(ctx: typer.Context) -> None:
 
 
 def read_transcript_path() -> str | None:
-    try:
-        data = json.load(sys.stdin)
-    except (json.JSONDecodeError, ValueError):
-        return None
-    if not isinstance(data, dict):
-        return None
-    path = data.get("transcript_path")
+    path = read_hook_input().get("transcript_path")
     return path if isinstance(path, str) and path else None
 
 
