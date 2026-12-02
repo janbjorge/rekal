@@ -231,7 +231,7 @@ Set team-wide defaults in `.rekal/config.yml` (committed).
   any weight config. Hook injection applies it with default
   `DEFAULT_MIN_RELEVANCE = 0.0625` (config key `scoring.min_relevance`, env
   `REKAL_MIN_RELEVANCE` wins; 0 turns it off), and `memory_build_context`
-  applies it through its `min_score` parameter with the same default: when every hit
+  uses the same configured floor when its `min_score` is omitted: when every hit
   falls below the floor the hook injects nothing, because benchmarking
   showed an off-topic injected memory costs more than no memory at all.
   0.0625 equals the old 0.25 hybrid cut for a brand-new memory, but

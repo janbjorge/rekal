@@ -88,3 +88,12 @@ async def test_empty_db_path_env_falls_back_to_default(
     monkeypatch.setenv("REKAL_DB_PATH", "")
     names = {t.name for t in await create_server().list_tools()}
     assert names == {"memory_build_context", "memory_store", "memory_delete"}
+
+
+async def test_lifespan_resolves_min_relevance_from_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("REKAL_DB_PATH", str(tmp_path / "test.db"))
+    monkeypatch.setenv("REKAL_MIN_RELEVANCE", "0.3")
+    async with lifespan(create_server()) as ctx:
+        assert ctx.min_relevance == 0.3

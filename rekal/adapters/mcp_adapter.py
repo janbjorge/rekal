@@ -16,7 +16,13 @@ from rekal.adapters.tools import register
 
 # Re-exported: path/config helpers live in rekal.config (MCP-free) so the
 # recall CLI can use them without importing this module's MCPServer.
-from rekal.config import find_config_file, load_file_config, resolve_db_path, resolve_readonly
+from rekal.config import (
+    find_config_file,
+    load_file_config,
+    resolve_db_path,
+    resolve_min_relevance,
+    resolve_readonly,
+)
 from rekal.embeddings import FastEmbedder
 from rekal.scoring import resolve_weights
 
@@ -36,19 +42,31 @@ async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
     default_project = os.environ.get("REKAL_PROJECT")
     readonly = resolve_readonly(db_path)
     embed = FastEmbedder()
-    # Weights are fixed for the server's lifetime: resolve the config
+    # Weights and floor are fixed for the server's lifetime: resolve the config
     # file once here instead of on every recall.
-    weights = resolve_weights(load_file_config(find_config_file()))
+    file_config = load_file_config(find_config_file())
+    weights = resolve_weights(file_config)
+    min_relevance = resolve_min_relevance(file_config)
     try:
         if not readonly:
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         db = await SqliteDatabase.create(db_path, embed, readonly=readonly)
     except Exception as exc:  # any open failure degrades, never crashes
         print(f"rekal: cannot open {db_path}: {exc}", file=sys.stderr)
-        yield AppContext(db=None, default_project=default_project, weights=weights)
+        yield AppContext(
+            db=None,
+            default_project=default_project,
+            weights=weights,
+            min_relevance=min_relevance,
+        )
         return
     try:
-        yield AppContext(db=db, default_project=default_project, weights=weights)
+        yield AppContext(
+            db=db,
+            default_project=default_project,
+            weights=weights,
+            min_relevance=min_relevance,
+        )
     finally:
         await db.close()
 

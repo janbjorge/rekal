@@ -167,7 +167,7 @@ Cursor has no competing memory to turn off.
 
 | Tool | What it does |
 |------|--------------|
-| `memory_build_context` | Searches stored memories with hybrid ranking and drops results below `min_score` (default 0.0625). The floor ignores age, so an old memory that matches the query still comes back. |
+| `memory_build_context` | Searches stored memories with hybrid ranking and drops results below `min_score`; omitted, it uses the configured floor (`min_relevance`, default 0.0625). The floor ignores age, so an old memory that matches the query still comes back. |
 | `memory_store` | Stores one memory with optional tags, scoped to `REKAL_PROJECT` unless the agent passes `project`. Pass `replaces=<old_id>` to update a memory instead of adding a near-duplicate. |
 | `memory_delete` | Deletes a memory by ID. |
 
@@ -196,7 +196,7 @@ The commands read `$REKAL_DB_PATH`, falling back to `~/.rekal/memory.db`. To poi
 | `REKAL_DB_PATH` | `~/.rekal/memory.db` | Database file. |
 | `REKAL_PROJECT` | unset | Default project scope for storing and recalling memories. |
 | `REKAL_READONLY` | unset | `1` registers only `memory_build_context`. |
-| `REKAL_MIN_RELEVANCE` | `0.0625` | Relevance floor for hook injection; `0` turns it off. Overrides `min_relevance` in `.rekal/config.yml`. |
+| `REKAL_MIN_RELEVANCE` | `0.0625` | Relevance floor for hook injection and the default for `memory_build_context`; `0` turns it off. Overrides `min_relevance` in `.rekal/config.yml`. |
 | `FASTEMBED_CACHE_PATH` | `~/.rekal/models` | Embedding model cache. |
 
 In Claude Code, set `REKAL_PROJECT` and `REKAL_DB_PATH` in your shell or in the `env` block of Claude Code's `settings.json`. Values in the MCP server's `env` block reach only the server process. The hooks run as separate processes, so they would read a different database or project than the tools.
@@ -211,7 +211,7 @@ scoring:
   w_vec: 0.4             # vector similarity weight
   w_recency: 0.2         # recency weight
   half_life: 30.0        # days until the recency signal halves; must be above 0
-  min_relevance: 0.0625  # floor for hook injection; 0 turns it off
+  min_relevance: 0.0625  # floor for hook injection and memory_build_context; 0 turns it off
 ```
 
 If the file does not parse or a value is invalid, rekal ignores the whole file and uses the defaults.

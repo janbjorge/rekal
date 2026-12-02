@@ -13,6 +13,7 @@ from mcp.server.mcpserver import Context
 from rekal.adapters.app_context import AppContext
 from rekal.adapters.sqlite_adapter import SqliteDatabase
 from rekal.adapters.tools.core import memory_build_context, memory_delete, memory_store
+from rekal.config import DEFAULT_MIN_RELEVANCE
 from rekal.models import CompactMemory
 from rekal.scoring import ScoringWeights
 
@@ -31,6 +32,7 @@ def _ctx(
     db: SqliteDatabase,
     weights: ScoringWeights | None = None,
     default_project: str | None = None,
+    min_relevance: float = DEFAULT_MIN_RELEVANCE,
 ) -> Context[AppContext, object]:
     # Structurally what the tools read from a real Context; cast keeps the
     # tool signatures honest (MCPServer injects Context by annotation).
@@ -42,10 +44,19 @@ def _ctx(
                     db=db,
                     default_project=default_project,
                     weights=weights or ScoringWeights(),
+                    min_relevance=min_relevance,
                 )
             )
         ),
     )
+
+
+async def test_build_context_default_uses_configured_floor(db: SqliteDatabase) -> None:
+    await memory_store(_ctx(db), "floor probe memory")
+    ctx = _ctx(db, min_relevance=2.0)
+    assert (await memory_build_context(ctx, "floor probe memory")).memories == []
+    explicit = await memory_build_context(ctx, "floor probe memory", min_score=0.0)
+    assert len(explicit.memories) == 1
 
 
 async def test_memory_store_tool(db: SqliteDatabase) -> None:
