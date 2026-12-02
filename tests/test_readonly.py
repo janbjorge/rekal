@@ -20,7 +20,7 @@ from mcp.server.mcpserver import Context
 
 from rekal.__main__ import RECALL_BUDGET_CHARS, render_recall, run_recall
 from rekal.adapters.app_context import AppContext
-from rekal.adapters.mcp_adapter import create_server, lifespan
+from rekal.adapters.mcp_adapter import RECALL_INSTRUCTIONS, create_server, lifespan
 from rekal.adapters.sqlite_adapter import SqliteDatabase
 from rekal.adapters.tools.core import memory_build_context, memory_delete, memory_store
 from rekal.config import resolve_readonly
@@ -280,3 +280,16 @@ async def test_run_recall_readonly_env_suppresses_ids(
         out = capsys.readouterr().out
         assert "Ruff over Black" in out
         assert "(id " not in out
+
+
+async def test_create_server_readonly_when_db_file_unwritable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        path = await make_frozen_db(tmp)
+        monkeypatch.setenv("REKAL_DB_PATH", str(path))
+        monkeypatch.delenv("REKAL_READONLY", raising=False)
+        server = create_server()
+        names = {t.name for t in await server.list_tools()}
+        assert names == {"memory_build_context"}
+        assert server.instructions == RECALL_INSTRUCTIONS

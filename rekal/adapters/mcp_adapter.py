@@ -93,11 +93,11 @@ missing and you need prior knowledge, and never attempt to store.
 def create_server() -> MCPServer[AppContext]:
     """Build the MCPServer with the tool surface for this process.
 
-    ``REKAL_READONLY=1`` registers recall only and swaps in instructions with
-    no store nudges, e.g. for measured benchmark runs, where a store attempt
-    would burn a turn just to be denied.
+    ``REKAL_READONLY=1`` or an unwritable DB file registers recall only and
+    swaps in instructions with no store nudges, e.g. for measured benchmark
+    runs, where a store attempt would burn a turn just to be denied.
     """
-    readonly = os.environ.get("REKAL_READONLY") == "1"
+    readonly = resolve_readonly(os.environ.get("REKAL_DB_PATH", default_db_path()))
     server = MCPServer(
         "rekal",
         instructions=RECALL_INSTRUCTIONS if readonly else INSTRUCTIONS,
