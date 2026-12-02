@@ -63,7 +63,7 @@ Claude Code's built-in auto memory ([settings](https://code.claude.com/docs/en/s
 | `SessionStart` | Tells the agent that memory lives only in rekal. Injects no memories yet, because there is no prompt to match. |
 | `UserPromptSubmit` | Recalls memories that match your prompt and injects the best hits under `## rekal memory`. |
 | `PreCompact` | Before an automatic compaction, runs an agent hook that saves durable facts from the conversation. |
-| `SessionEnd` | Starts a detached, headless `claude -p` that saves durable facts from the transcript. It can read only the transcript's folder and call `memory_build_context` and `memory_store`, stops after 25 turns, and counts toward your Claude usage. |
+| `SessionEnd` | Starts a detached, headless `claude -p` that saves durable facts from the transcript. It runs with `--restricted` (no shell or web tools, file access limited to the project and the transcript folder, only `memory_build_context` and `memory_store` pre-approved), stops after 25 turns, and counts toward your Claude usage. |
 | `PreToolUse` | Denies reads and writes of `MEMORY.md`, `MEMORIES.md`, and their `.txt` variants, and points the agent to rekal instead. |
 
 The hooks run the released rekal from PyPI with `uvx --from rekal==<version>`, pinned to the version the plugin was released with. uvx caches that environment after the first fetch ([uv tools](https://docs.astral.sh/uv/concepts/tools/)), so later runs need no network. A failed fetch, for example when you are offline on first use, never blocks the session; the hook tries again on the next event. If the database is missing or no memory clears the relevance floor, the hook injects only the directive.

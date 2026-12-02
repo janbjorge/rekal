@@ -234,8 +234,10 @@ def test_session_end_spawns_headless_save() -> None:
         assert "rekal-save" in argv[1]
         assert "--allowedTools" in argv
         allowed = argv[argv.index("--allowedTools") + 1].split(",")
-        assert f"Read(/{transcript.parent.as_posix()}/**)" in allowed
-        assert "Read" not in allowed
+        assert allowed == ["mcp__rekal__memory_build_context", "mcp__rekal__memory_store"]
+        assert not any(rule.startswith("Read") for rule in argv)
+        assert "--restricted" in argv
+        assert argv[argv.index("--add-dir") + 1] == str(transcript.parent)
         assert env_file.read_text() == "1"  # child carries the recursion guard
 
 

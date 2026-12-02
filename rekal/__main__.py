@@ -446,10 +446,12 @@ def hook_session_end(
             executable,
             "-p",
             hooks.session_end_prompt(transcript),
+            # --allowedTools only pre-approves; --restricted is what drops shell/web
+            # tools and user settings, and --add-dir lets Read reach the transcript.
+            "--restricted",
+            "--add-dir",
+            str(Path(transcript).parent),
             "--allowedTools",
-            # Unattended run steered by untrusted transcript text: Read only the
-            # transcript's folder ("//" = absolute path in permission rules).
-            f"Read(/{Path(transcript).parent.as_posix()}/**),"
             "mcp__rekal__memory_build_context,mcp__rekal__memory_store",
             # Extraction is a short bounded task; the cap keeps a confused
             # headless run from burning tokens unattended.
