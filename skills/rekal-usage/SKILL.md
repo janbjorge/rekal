@@ -46,7 +46,7 @@ result means "nothing relevant", not "nothing stored".
 "the thing": no semantic content
 ```
 
-- `project="backend"`: scope to one project. Use in multi-project workspaces.
+- Do not pass `project`; rekal scopes memories to `$REKAL_PROJECT` automatically.
 - Different angle on the same task = new `memory_build_context` call with a
   reworded query.
 
@@ -72,7 +72,6 @@ stops surfacing in recall.
 memory_store(
     content="Ruff > Black. Faster + handles import sort.",
     tags=["formatting", "ruff"],  # 2-4 specific tags. Not "code" or "project".
-    project="backend",  # Set if project-specific. Omit for global knowledge.
     replaces="mem_abc123",  # ID from recall results when updating a topic.
 )
 ```

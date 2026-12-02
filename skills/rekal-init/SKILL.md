@@ -34,7 +34,7 @@ Report current state. If the project already has memories, warn and wait for con
 
 ## Step 1: Identify the project
 
-Determine the project name from the working directory, git remote, or config files. Prefer short, lowercase names: `rekal`, `backend`, `myapp`. Pass it as `project="<name>"` on every `memory_store` call below.
+Determine the project name from the working directory, git remote, or config files. Prefer short, lowercase names: `rekal`, `backend`, `myapp`. Use it only in the final report. Do not pass `project`; rekal scopes memories to `$REKAL_PROJECT` automatically.
 
 ## Step 2: Scan for knowledge sources
 
@@ -241,7 +241,7 @@ memory_build_context(query="<candidate topic>")
 
 ```
 Recall results?
-├── No match         → memory_store(content, tags, project)
+├── No match         → memory_store(content, tags)
 ├── Same info exists → SKIP (duplicate)
 ├── Outdated version → memory_store(content, replaces="<old_id>")
 └── Contradicts      → memory_store(content, replaces="<old_id>"), include what changed

@@ -45,9 +45,6 @@ Issue?
 ├── Contradiction: unclear which is correct
 │   └── Ask user: "Which is correct? [A] or [B]?"
 │
-├── Project-specific content but project missing
-│   └── Propose: memory_store(content="<same content>", project="<name>", replaces="<id>")
-│
 ├── Content < 20 characters or meaningless alone
 │   └── Propose: reword with more context (store with replaces), or delete if worthless
 │
