@@ -1,12 +1,12 @@
 {
-  "description": "rekal deterministic memory: inject real recall on session start + each turn, auto-persist before compaction and at session end, and redirect file-based memory to rekal. Hooks run the released rekal from PyPI via uvx pinned to the version this plugin commit was released as — uvx caches the env after the first fetch, so nothing is ever built from the plugin copy and the warm path never resolves or touches the network. Bump the pin when tagging a release, after the PyPI publish. SessionEnd is a command hook (agent hooks fail there: 'Agent stop hooks are not yet supported outside REPL') that spawns a detached headless `claude -p` running rekal-save over the transcript; PreCompact fires mid-session inside the REPL, so it stays an agent hook.",
+  "description": "rekal deterministic memory: inject real recall on session start + each turn, auto-persist before compaction and at session end, and redirect file-based memory to rekal. Hooks run the released rekal from PyPI via uvx pinned to the version this plugin commit was released as — uvx caches the env after the first fetch, so nothing is ever built from the plugin copy and the warm path never resolves or touches the network. Bump the pin in the release commit itself and tag that commit: the tag publishes to PyPI, and until it lands uvx fails to fetch and every hook is a silent no-op. SessionEnd is a command hook (agent hooks fail there: 'Agent stop hooks are not yet supported outside REPL') that spawns a detached headless `claude -p` running rekal-save over the transcript; PreCompact fires mid-session inside the REPL, so it stays an agent hook.",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "uvx --from rekal==3.4.0 rekal hook session-start"
+            "command": "uvx --from rekal==4.0.0 rekal hook session-start"
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx --from rekal==3.4.0 rekal hook user-prompt-submit"
+            "command": "uvx --from rekal==4.0.0 rekal hook user-prompt-submit"
           }
         ]
       }
@@ -40,7 +40,7 @@
           {
             "type": "command",
             "timeout": 30,
-            "command": "uvx --from rekal==3.4.0 rekal hook session-end"
+            "command": "uvx --from rekal==4.0.0 rekal hook session-end"
           }
         ]
       }
@@ -50,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx --from rekal==3.4.0 rekal hook block-memory-writes"
+            "command": "uvx --from rekal==4.0.0 rekal hook block-memory-writes"
           }
         ],
         "matcher": "Edit|Write"
@@ -59,7 +59,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx --from rekal==3.4.0 rekal hook redirect-memory-reads"
+            "command": "uvx --from rekal==4.0.0 rekal hook redirect-memory-reads"
           }
         ],
         "matcher": "Read"
