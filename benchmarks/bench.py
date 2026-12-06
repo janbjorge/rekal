@@ -50,7 +50,7 @@ from itertools import product
 from os import environ
 from pathlib import Path
 from shutil import which
-from typing import TypeVar
+from typing import Annotated, TypeVar
 
 import typer
 
@@ -795,17 +795,21 @@ def arms_need_seed(arm_list: list[str]) -> bool:
 def run(
     repo: str,
     *,
-    n: int = typer.Option(3, help="runs per (question, arm)"),
-    arms: str = typer.Option(",".join(DEFAULT_ARMS), help="comma list of arms"),
-    roles: str = typer.Option(",".join(Role), help="comma list: seed,heldout"),
-    pairs: str | None = typer.Option(None, help="comma list of pair names (default: all)"),
-    resume: bool = typer.Option(
-        False, help="skip (pair, role, arm, run) rows already in results/REPO.jsonl"
-    ),
-    accept_regime: bool = typer.Option(
-        False,
-        help="resume across a bench.py/config change (rows from any regime accepted)",
-    ),
+    n: Annotated[int, typer.Option(help="runs per (question, arm)")] = 3,
+    arms: Annotated[str, typer.Option(help="comma list of arms")] = ",".join(DEFAULT_ARMS),
+    roles: Annotated[str, typer.Option(help="comma list: seed,heldout")] = ",".join(Role),
+    pairs: Annotated[
+        str | None, typer.Option(help="comma list of pair names (default: all)")
+    ] = None,
+    resume: Annotated[
+        bool, typer.Option(help="skip (pair, role, arm, run) rows already in results/REPO.jsonl")
+    ] = False,
+    accept_regime: Annotated[
+        bool,
+        typer.Option(
+            help="resume across a bench.py/config change (rows from any regime accepted)"
+        ),
+    ] = False,
 ) -> None:
     """Run all questions across arms, N times each; append to results/REPO.jsonl."""
     ensure_repo(repo)
@@ -1091,15 +1095,23 @@ def judge_one(repo: str, prompt: str) -> tuple[int, str]:
 def judge(
     repo: str,
     *,
-    resume: bool = typer.Option(False, help="skip rows already in the output judged file"),
-    pairs: str | None = typer.Option(None, help="comma list of pair names (default: all)"),
-    roles: str = typer.Option(",".join(Role), help="comma list: seed,heldout"),
-    arms: str = typer.Option(",".join(DEFAULT_ARMS), help="comma list of arms"),
-    limit: int | None = typer.Option(None, help="grade at most N matching rows (smoke)"),
-    out: str | None = typer.Option(
-        None,
-        help="output path (default: results/REPO.judged.jsonl). Required when filtering.",
-    ),
+    resume: Annotated[
+        bool, typer.Option(help="skip rows already in the output judged file")
+    ] = False,
+    pairs: Annotated[
+        str | None, typer.Option(help="comma list of pair names (default: all)")
+    ] = None,
+    roles: Annotated[str, typer.Option(help="comma list: seed,heldout")] = ",".join(Role),
+    arms: Annotated[str, typer.Option(help="comma list of arms")] = ",".join(DEFAULT_ARMS),
+    limit: Annotated[
+        int | None, typer.Option(help="grade at most N matching rows (smoke)")
+    ] = None,
+    out: Annotated[
+        str | None,
+        typer.Option(
+            help="output path (default: results/REPO.judged.jsonl). Required when filtering."
+        ),
+    ] = None,
 ) -> None:
     """Grade every recorded answer 0-2 against the real source.
 
@@ -1293,9 +1305,9 @@ def role_verdict(role: str, p: Pools) -> str | None:
 @app.command()
 def aggregate(
     repo: str,
-    allow_unjudged: bool = typer.Option(
-        False, help="report without quality grades (savings unverifiable)"
-    ),
+    allow_unjudged: Annotated[
+        bool, typer.Option(help="report without quality grades (savings unverifiable)")
+    ] = False,
 ) -> None:
     """Cost-first medians per arm + overhead/benefit decomposition + HEADLINE.
 
@@ -1392,7 +1404,9 @@ def probe(repo: str) -> None:
 def retrieval_eval(
     repo: str,
     *,
-    min_hit1: float = typer.Option(0.5, help="fail if mean hit@1 falls below this floor"),
+    min_hit1: Annotated[
+        float, typer.Option(help="fail if mean hit@1 falls below this floor")
+    ] = 0.5,
 ) -> None:
     """Offline ($0): score whether the frozen seed recalls the RIGHT subsystem.
 
@@ -1447,15 +1461,20 @@ def retrieval_eval(
 def pipeline(
     repo: str,
     *,
-    n: int = typer.Option(3, help="runs per (question, arm)"),
-    arms: str = typer.Option(",".join(DEFAULT_ARMS), help="comma list of arms"),
-    roles: str = typer.Option(",".join(Role), help="comma list: seed,heldout"),
-    pairs: str | None = typer.Option(None, help="comma list of pair names (default: all)"),
-    resume: bool = typer.Option(False, help="resume run+judge from recorded rows"),
-    accept_regime: bool = typer.Option(
-        False, help="resume across a bench.py/config change (rows from any regime accepted)"
-    ),
-    relearn: bool = typer.Option(False, help="rebuild the seed DB even if one exists"),
+    n: Annotated[int, typer.Option(help="runs per (question, arm)")] = 3,
+    arms: Annotated[str, typer.Option(help="comma list of arms")] = ",".join(DEFAULT_ARMS),
+    roles: Annotated[str, typer.Option(help="comma list: seed,heldout")] = ",".join(Role),
+    pairs: Annotated[
+        str | None, typer.Option(help="comma list of pair names (default: all)")
+    ] = None,
+    resume: Annotated[bool, typer.Option(help="resume run+judge from recorded rows")] = False,
+    accept_regime: Annotated[
+        bool,
+        typer.Option(
+            help="resume across a bench.py/config change (rows from any regime accepted)"
+        ),
+    ] = False,
+    relearn: Annotated[bool, typer.Option(help="rebuild the seed DB even if one exists")] = False,
 ) -> None:
     """(learn if needed) -> run -> judge -> aggregate. The verdict is the exit code.
 
@@ -1487,8 +1506,10 @@ SMOKE_ARMS = (Arm.COLD, Arm.WARM_SEED)
 def smoke(
     repo: str,
     *,
-    pair: str | None = typer.Option(None, help="pair to smoke (default: first in questions)"),
-    relearn: bool = typer.Option(False, help="rebuild the seed DB even if one exists"),
+    pair: Annotated[
+        str | None, typer.Option(help="pair to smoke (default: first in questions)")
+    ] = None,
+    relearn: Annotated[bool, typer.Option(help="rebuild the seed DB even if one exists")] = False,
 ) -> None:
     """Tiny paid spot-check ($): one pair, seed role, cold vs warm-seed, N=1.
 
