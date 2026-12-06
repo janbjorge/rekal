@@ -1,4 +1,4 @@
-"""CLI entry point: rekal mcp|recall|health|export|prune, plus rekal hook <event>."""
+"""CLI entry point: rekal recall|store|delete|health|export|prune, plus rekal hook <event>."""
 
 from __future__ import annotations
 
@@ -74,12 +74,6 @@ async def open_db(db_path: str) -> AsyncIterator[SqliteDatabase]:
         db_path, FastEmbedder(), readonly=resolve_readonly(db_path)
     ) as db:
         yield db
-
-
-async def run_serve() -> None:  # pragma: no cover (interactive stdio server)
-    from rekal.adapters.mcp_adapter import create_server
-
-    await create_server().run_stdio_async()
 
 
 async def run_health(db_path: str) -> None:
@@ -389,11 +383,6 @@ def root(
     db: Annotated[str | None, typer.Option("--db", help="Path to SQLite database file")] = None,
 ) -> None:
     ctx.obj = db
-
-
-@app.command(help="Run the stdio MCP server (what Claude Code connects to)")
-def mcp() -> None:  # pragma: no cover (interactive stdio server)
-    asyncio.run(run_serve())
 
 
 @app.command(help="Show database health report")

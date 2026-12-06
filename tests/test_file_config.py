@@ -7,8 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from rekal.adapters.mcp_adapter import find_config_file, load_file_config
-from rekal.config import resolve_min_relevance
+from rekal.config import (
+    find_config_file,
+    load_file_config,
+    resolve_db_path,
+    resolve_min_relevance,
+)
 from rekal.scoring import resolve_weights
 
 # ── find_config_file ─────────────────────────────────────────────────
@@ -115,3 +119,12 @@ def test_load_file_config_rejects_non_positive_half_life() -> None:
         cfg = Path(tmp) / "config.yml"
         cfg.write_text("scoring:\n  half_life: 0\n")
         assert "half_life" not in load_file_config(cfg)
+
+
+def test_empty_db_path_env_falls_back_to_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("REKAL_DB_PATH", "")
+    assert resolve_db_path() == str(tmp_path / ".rekal" / "memory.db")
+    assert resolve_db_path("/explicit.db") == "/explicit.db"

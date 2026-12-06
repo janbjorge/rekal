@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from rekal.config import model_cache_dir
+from rekal.embeddings import FastEmbedder
 
 from .conftest import EMBED_DIMENSIONS, deterministic_embed
 
@@ -41,3 +42,14 @@ def test_model_cache_dir(monkeypatch: pytest.MonkeyPatch) -> None:
     assert model_cache_dir() == str(Path.home() / ".rekal" / "models")
     monkeypatch.setenv("FASTEMBED_CACHE_PATH", "/tmp/custom")
     assert model_cache_dir() == "/tmp/custom"
+
+
+def test_fast_embedder_loads_once_and_embeds() -> None:
+    # The real ONNX model (downloaded on first use, cached after): every CLI
+    # store and query recall goes through this path.
+    embed = FastEmbedder()
+    first = embed("hello world")
+    model = embed.model
+    assert len(first) == EMBED_DIMENSIONS * 4
+    assert embed("hello world") == first
+    assert embed.model is model

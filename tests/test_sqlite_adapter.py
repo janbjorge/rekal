@@ -80,7 +80,7 @@ async def test_store_created_at_format(db: SqliteDatabase) -> None:
 
 
 async def test_writes_visible_to_second_connection(tmp_path: Path) -> None:
-    # The MCP server writes and the recall hook reads in separate processes,
+    # `rekal store` writes and the recall hook reads in separate processes,
     # so every write must be committed before the call returns.
     path = str(tmp_path / "memory.db")
     async with SqliteDatabase.session(path, deterministic_embed) as writer:

@@ -1,8 +1,8 @@
-"""Readonly open, crash-proof lifespan, and injection-render tests.
+"""Readonly open and injection-render tests.
 
 The benchmark freezes its seed DB (chmod 0444) and measured runs set
 REKAL_READONLY=1; both must open without a single write, old-schema files
-must degrade instead of crash, and the injected block must stay within
+must degrade instead of crash, writes must be refused, and the injected block must stay within
 budget with trust framing and no store-only noise.
 """
 
@@ -13,11 +13,9 @@ import hashlib
 import json
 import tempfile
 from pathlib import Path
-from typing import cast
 
 import aiosqlite
 import pytest
-from mcp.server.mcpserver import Context
 from typer.testing import CliRunner
 
 from rekal.__main__ import (
@@ -28,27 +26,12 @@ from rekal.__main__ import (
     render_recall,
     run_recall,
 )
-from rekal.adapters.app_context import AppContext
-from rekal.adapters.mcp_adapter import RECALL_INSTRUCTIONS, create_server, lifespan
 from rekal.adapters.sqlite_adapter import SqliteDatabase
-from rekal.adapters.tools.core import memory_build_context, memory_delete, memory_store
 from rekal.config import resolve_readonly
 from rekal.models import MemoryResult
 from rekal.scoring import ScoringWeights
 
 from .conftest import deterministic_embed
-from .test_core_tools import FakeContext, FakeRequestContext
-
-
-def none_ctx() -> Context[AppContext, object]:
-    return cast(
-        "Context[AppContext, object]",
-        FakeContext(
-            request_context=FakeRequestContext(
-                lifespan_context=AppContext(db=None, weights=ScoringWeights())
-            )
-        ),
-    )
 
 
 async def make_frozen_db(tmp: str, *, legacy: bool = False) -> Path:
@@ -174,43 +157,6 @@ def test_cli_writes_refused_on_frozen_db(args: list[str]) -> None:
         assert result.exit_code == EXIT_READONLY
         assert "read-only" in result.stderr
         assert hashlib.sha256(path.read_bytes()).hexdigest() == before
-
-
-# --- crash-proof lifespan + tool degradation --------------------------------
-
-
-async def test_lifespan_degrades_on_garbage_db(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        bad = Path(tmp) / "not.db"
-        bad.write_text("this is not a sqlite database")
-        monkeypatch.setenv("REKAL_DB_PATH", str(bad))
-        async with lifespan(create_server()) as ctx:
-            assert ctx.db is None
-        assert "cannot open" in capsys.readouterr().err
-
-
-async def test_lifespan_readonly_skips_mkdir(monkeypatch: pytest.MonkeyPatch) -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        path = await make_frozen_db(tmp)
-        monkeypatch.setenv("REKAL_DB_PATH", str(path))
-        monkeypatch.setenv("REKAL_READONLY", "1")
-        async with lifespan(create_server()) as ctx:
-            assert ctx.db is not None
-            hits = await ctx.db.search(
-                "formatting", project="proj", limit=5, weights=ScoringWeights()
-            )
-            assert hits
-
-
-async def test_tools_degrade_when_db_unavailable() -> None:
-    ctx = none_ctx()
-    context = await memory_build_context(ctx, "anything")
-    assert context.memories == []
-    assert "unavailable" in await memory_store(ctx, "fact")
-    assert "unavailable" in await memory_delete(ctx, "someid")
 
 
 # --- injection render -------------------------------------------------------
@@ -415,16 +361,3 @@ async def test_run_recall_readonly_env_suppresses_ids(
         out = capsys.readouterr().out
         assert "Ruff over Black" in out
         assert "(id " not in out
-
-
-async def test_create_server_readonly_when_db_file_unwritable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        path = await make_frozen_db(tmp)
-        monkeypatch.setenv("REKAL_DB_PATH", str(path))
-        monkeypatch.delenv("REKAL_READONLY", raising=False)
-        server = create_server()
-        names = {t.name for t in await server.list_tools()}
-        assert names == {"memory_build_context"}
-        assert server.instructions == RECALL_INSTRUCTIONS

@@ -425,7 +425,7 @@ def moderate_cosine_embed(text: str) -> bytes:
 
 
 def test_user_prompt_injects_old_moderate_match() -> None:
-    # Same scenario as the MCP tool test: age must not gate the hook.
+    # A decades-old moderate semantic match: age must not gate the hook.
     with tempfile.TemporaryDirectory() as tmp:
         db_path = str(Path(tmp) / "test.db")
 

@@ -1,9 +1,4 @@
-"""Filesystem paths and ``.rekal/config.yml`` loading, with no MCP dependencies.
-
-Kept free of the MCPServer so lightweight entry points (notably the
-``rekal recall`` CLI on the per-turn hook hot path) can resolve the DB path
-and scoring config without importing or constructing the MCP server.
-"""
+"""Filesystem paths, read-only detection, and ``.rekal/config.yml`` loading."""
 
 from __future__ import annotations
 
@@ -39,7 +34,7 @@ def resolve_readonly(db_path: str) -> bool:
     return Path(db_path).exists() and not os.access(db_path, os.W_OK)
 
 
-# Recency-free relevance floor for hook injection and memory_build_context.
+# Recency-free relevance floor for hook injection and `rekal recall`.
 # 0.0625 replaces the old 0.25 floor on the hybrid score: for a brand-new
 # memory 0.8 * relevance + 0.2 = 0.25 at this value, but age no longer
 # matters. REKAL_MIN_RELEVANCE and config `min_relevance` override; 0 turns it

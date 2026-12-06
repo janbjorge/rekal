@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "rekal"
 dynamic = ["version"]
-description = "Long-term memory MCP server for LLMs — hybrid search in a single SQLite file"
+description = "Long-term memory CLI for coding agents — hybrid search in a single SQLite file"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 authors = [{ name = "Jan Bjorge" }]
-keywords = ["mcp", "memory", "llm", "sqlite", "vector-search"]
+keywords = ["memory", "llm", "agents", "cli", "sqlite", "vector-search"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -27,7 +27,6 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "mcp>=2.0.0,<3",
     "aiosqlite>=0.22.1,<0.23",
     "sqlite-vec>=0.1.9,<0.2",
     "fastembed>=0.8.0,<0.9",
@@ -80,7 +79,6 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLR2004", "TCH001", "TCH002", "TCH003", "PLC0415", "ARG001"]
-"rekal/adapters/tools/**" = ["TCH001", "TCH002"]
 "rekal/__main__.py" = ["PLC0415"]
 "rekal/embeddings.py" = ["PLC0415"]
 

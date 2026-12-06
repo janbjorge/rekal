@@ -1,4 +1,4 @@
-"""rekal: long-term memory MCP server for LLMs."""
+"""rekal: long-term memory CLI for coding agents."""
 
 from rekal._version import __version__
 
