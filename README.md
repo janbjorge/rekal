@@ -7,11 +7,11 @@
 
 Long-term memory for AI coding agents, stored in one SQLite file on your machine.
 
-rekal is an [MCP](https://modelcontextprotocol.io) server. As your agent works, it stores durable facts in rekal, such as your preferences, decisions about the project, and things it took effort to find out. In later sessions, rekal recalls the facts that match the current task.
+rekal is a command-line tool your agent runs from the shell. As your agent works, it stores durable facts in rekal, such as your preferences, decisions about the project, and things it took effort to find out. In later sessions, rekal recalls the facts that match the current task.
 
 ```text
 Session 1    You:    I prefer Ruff over Black.
-             Agent:  memory_store("User prefers Ruff over Black for linting and formatting")
+             Agent:  rekal store 'User prefers Ruff over Black for linting and formatting'
 
 Session 47   You:    Set up linting for this repo.
              rekal:  recalls "User prefers Ruff over Black for linting and formatting"
@@ -22,8 +22,8 @@ Session 47   You:    Set up linting for this repo.
 
 - rekal computes embeddings locally, so it needs no cloud service or API key. Its only network call is a one-time download of the embedding model.
 - Each recall blends BM25 keyword match, vector similarity, and recency into one score, so exact identifiers and paraphrased questions both find the right memory.
-- The MCP surface is three tools, which keeps tool schemas cheap in the agent's context. Admin tasks live in the CLI.
-- Any MCP client works, including Claude Code, Codex CLI, Gemini CLI, and GitHub Copilot.
+- It is a plain CLI, not an MCP server, so it adds no tool schemas to the agent's context. The agent learns three commands: `rekal recall`, `rekal store`, and `rekal delete`.
+- Any agent that can run shell commands works, including Claude Code, Codex CLI, Gemini CLI, and GitHub Copilot.
 - In Claude Code, a plugin injects matching memories into every prompt and saves durable facts before compaction and at session end.
 
 ## Install
@@ -36,7 +36,7 @@ rekal needs Python 3.11 or newer. It creates `~/.rekal/memory.db` on first run, 
 
 ## Set up your agent
 
-rekal works in any agent that speaks MCP. Register `rekal mcp` as a local stdio server, make the agent recall at the start of a task, and turn off its built-in memory if it has one. Each guide gives the exact files and commands for one agent:
+rekal works in any agent that can run shell commands. Put `rekal` on your `PATH`, add the [instructions block](https://janbjorge.github.io/rekal/setup/#instructions-block) to the agent's instructions file, and turn off its built-in memory if it has one. Each guide gives the exact files for one agent:
 
 - [Claude Code](https://janbjorge.github.io/rekal/setup/claude-code/)
 - [Cline](https://janbjorge.github.io/rekal/setup/cline/)
@@ -61,7 +61,7 @@ score = 0.4 × (1 - e^bm25)                keyword match (FTS5 BM25, normalized 
 
 Keywords catch exact identifiers that embeddings blur, and embeddings catch paraphrases such as "deploy" and "ship to prod". The recency weight is low enough that an old memory still ranks when it matches well.
 
-`memory_store(replaces=<id>)` writes the new memory and deletes the old one in one step, so each topic keeps a single current version.
+`rekal store --replaces <id>` writes the new memory and deletes the old one in one step, so each topic keeps a single current version.
 
 SQLite runs inside the rekal process, and FTS5 and sqlite-vec search within it, so there is no database server or separate vector database to run. To back up your memory, copy the file. To start over, delete it, and rekal creates a new one on the next run.
 
@@ -71,8 +71,8 @@ SQLite runs inside the rekal process, and FTS5 and sqlite-vec search within it, 
 
 The full documentation is at [janbjorge.github.io/rekal](https://janbjorge.github.io/rekal/):
 
-- [Setup](https://janbjorge.github.io/rekal/setup/): the three steps, and a guide for each agent.
-- [Reference](https://janbjorge.github.io/rekal/reference/): MCP tools, CLI commands, environment variables, and ranking config.
+- [Setup](https://janbjorge.github.io/rekal/setup/): the three steps, the instructions block, and a guide for each agent.
+- [Reference](https://janbjorge.github.io/rekal/reference/): CLI commands, exit codes, environment variables, and ranking config.
 - [Scoring](https://janbjorge.github.io/rekal/scoring/): how recall ranks memories, with a tuning guide.
 - [Data model](https://janbjorge.github.io/rekal/data-model/): the schema and its migration.
 - [Updating and troubleshooting](https://janbjorge.github.io/rekal/troubleshooting/): upgrades and common problems.

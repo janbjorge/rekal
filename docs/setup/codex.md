@@ -1,37 +1,14 @@
 # Codex CLI
 
-Codex CLI runs rekal as a local MCP server. [Install rekal](../index.md#install) first.
+Codex CLI runs rekal as a shell command.
 
-## Register the server
+## Install
 
-Add to `~/.codex/config.toml` ([Codex MCP docs](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)):
+Install rekal so that `rekal` is on your `PATH` ([Install rekal](../index.md#install)). To scope memory to one project, set `REKAL_PROJECT` in the shell environment that Codex inherits. Leave it unset for global memory. See [Environment variables](../reference.md#environment-variables) for the other settings.
 
-```toml
-[mcp_servers.rekal]
-command = "rekal"
-args = ["mcp"]
+## Tell the agent about rekal
 
-[mcp_servers.rekal.env]
-REKAL_PROJECT = "my-project"
-```
-
-Leave out the `[mcp_servers.rekal.env]` table for global memory. The [Environment variables](../reference.md#environment-variables) reference lists the other settings.
-
-You can also register the server from the command line ([Codex MCP docs](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)):
-
-```bash
-codex mcp add rekal --env REKAL_PROJECT=my-project -- rekal mcp
-```
-
-To register the server for one repository only, put the same table in `.codex/config.toml` in that repository. Codex loads project config only when you trust the project ([Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)).
-
-## Recall at the start of a task
-
-rekal hooks run only in Claude Code, so Codex does not recall memory without an instruction. Codex reads `~/.codex/AGENTS.md` for global guidance and `AGENTS.md` files from the project root down to the working directory ([Codex AGENTS.md docs](https://learn.chatgpt.com/docs/agent-configuration/agents-md)). Add this line to one of them:
-
-```markdown
-Call memory_build_context with your current task before exploring the codebase.
-```
+rekal hooks run only in Claude Code, so Codex does not recall memory without an instruction. Codex reads `~/.codex/AGENTS.md` for global guidance and `AGENTS.md` files from the project root down to the working directory ([Codex AGENTS.md docs](https://learn.chatgpt.com/docs/agent-configuration/agents-md)). Add the [instructions block](index.md#instructions-block) to one of them.
 
 ## Turn off built-in memory
 
@@ -44,4 +21,4 @@ memories = false
 
 ## Check that it works
 
-Run `codex mcp list` and confirm that `rekal` appears among the configured servers. In the `codex` TUI, run `/mcp` to see the active servers ([Codex MCP docs](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)). The rekal server lists three tools: `memory_build_context`, `memory_store`, and `memory_delete`.
+Run `rekal health` in a terminal to confirm the install and the database. Then start a task and check that Codex runs `rekal recall` before it reads any files.

@@ -1,6 +1,6 @@
 # rekal scoring
 
-How recall (`memory_build_context`) ranks results. Keep this file in sync with `rekal/scoring.py` (signals, weights, `resolve_weights`) and the `search` method in `rekal/adapters/sqlite_adapter.py`.
+How recall (`rekal recall` and the hook's injection) ranks results. Keep this file in sync with `rekal/scoring.py` (signals, weights, `resolve_weights`) and the `search` method in `rekal/adapters/sqlite_adapter.py`.
 
 Recall scores each memory on three independent signals, maps each one to a `[0, 1]` scale, and sums them with weights. Each signal is simple on its own. The rest of this page covers what happens when a signal is missing, how candidates are fetched before scoring, and which config layer wins.
 
@@ -105,7 +105,7 @@ Every whitespace token is wrapped in FTS5 phrase quotes, so FTS5 reads user inpu
 
 ## Weight resolution
 
-`resolve_weights(file_config)` (`scoring.py`) builds the `ScoringWeights`. The MCP server calls it once at startup and holds the result for the session. The tools take no weight parameters: tuning is done in config, and the agent cannot change it per call. Precedence, highest first:
+`resolve_weights(file_config)` (`scoring.py`) builds the `ScoringWeights`. Each recall calls it once. The commands take no weight parameters: tuning is done in config, and the agent cannot change it per call. Precedence, highest first:
 
 | Priority | Layer | Source | Persists? |
 |---|---|---|---|
@@ -116,7 +116,7 @@ Pydantic validates the config values, coerces strings to floats, and fills defau
 
 ### `.rekal/config.yml`
 
-`load_file_config(find_config_file())` (`mcp_adapter.py`) loads the file once at server start. It looks for `.rekal/config.yml` under the current working directory and returns `{}` on any error, such as a missing file or bad YAML.
+`load_file_config(find_config_file())` (`config.py`) loads the file on each recall. It looks for `.rekal/config.yml` under the current working directory and returns `{}` on any error, such as a missing file or bad YAML.
 
 ```yaml
 # .rekal/config.yml
@@ -147,11 +147,11 @@ To share settings with a team, commit them in `.rekal/config.yml`.
 
 `search` takes `min_relevance` (default 0 at the DB layer) and compares it with the recency-free relevance, `(w_fts × fts + w_vec × vec) / (w_fts + w_vec)`. Freshness cannot lift a weak match over this floor, and dividing by the combined FTS and vector weight keeps the value meaningful under any weight config.
 
-Hook injection applies the floor with the default `DEFAULT_MIN_RELEVANCE = 0.0625`. The config key is `scoring.min_relevance`, the environment variable `REKAL_MIN_RELEVANCE` wins over it, and 0 turns the floor off. `memory_build_context` uses the same configured floor when its `min_score` is omitted. When every hit falls below the floor, the hook injects nothing, because benchmarking showed that an off-topic injected memory costs more than no memory at all.
+Hook injection applies the floor with the default `DEFAULT_MIN_RELEVANCE = 0.0625`. The config key is `scoring.min_relevance`, the environment variable `REKAL_MIN_RELEVANCE` wins over it, and 0 turns the floor off. `rekal recall --query` uses the same floor. When every hit falls below the floor, the hook injects nothing, because benchmarking showed that an off-topic injected memory costs more than no memory at all.
 
 An FTS hit counts toward the floor only when the row holds every query token (stop words aside), which is a keyword-style match. When the row holds only some of them, the floor reads the vector part alone. In a whole prompt, a partial hit is often one incidental word ("run", "error", "good"), and `normalize_fts` saturates on a single word that is rare in the DB. Ranking and the reported `relevance` still use the full FTS score. A row outside the vector pool has no measured distance and gets no vector credit, so a partial FTS hit on it never passes a nonzero floor.
 
-0.0625 equals the old 0.25 hybrid cut for a brand-new memory, but old memories no longer fall out. Harmful and useful recalls overlapped in calibration, so the floor is low on purpose; see [`benchmarks/CALIBRATION.md`](https://github.com/janbjorge/rekal/blob/main/benchmarks/CALIBRATION.md). An agent can pass `min_score=0` to `memory_build_context` to see everything, scores included.
+0.0625 equals the old 0.25 hybrid cut for a brand-new memory, but old memories no longer fall out. Harmful and useful recalls overlapped in calibration, so the floor is low on purpose; see [`benchmarks/CALIBRATION.md`](https://github.com/janbjorge/rekal/blob/main/benchmarks/CALIBRATION.md). To see everything, scores included, run `REKAL_MIN_RELEVANCE=0 rekal recall --query '<topic>' --format json`.
 
 ## Gotchas
 
@@ -161,7 +161,7 @@ An FTS hit counts toward the floor only when the row holds every query token (st
 
 ### Recency uses `created_at` only
 
-`updated_at` is recorded, but scoring ignores it. Replacing a memory with `memory_store(replaces=...)` creates a new row, so a replacement does refresh recency.
+`updated_at` is recorded, but scoring ignores it. Replacing a memory with `rekal store --replaces` creates a new row, so a replacement does refresh recency.
 
 ### BM25 ranks are negative
 
@@ -173,7 +173,7 @@ Each lookup fetches `limit × 3` candidates, and `min_relevance` can still leave
 
 ### Replaced rows never appear
 
-`memory_store(replaces=<old_id>)` deletes the old row outright, so a replaced memory never lingers in a superseded state.
+`rekal store --replaces <old_id>` deletes the old row outright, so a replaced memory never lingers in a superseded state.
 
 ### FTS tokens are OR-ed
 

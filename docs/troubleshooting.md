@@ -2,13 +2,15 @@
 
 ## Updating
 
-Upgrade rekal, then restart your agent so it starts the new server:
+Upgrade rekal:
 
 ```bash
 uv tool upgrade rekal    # or: pip install -U rekal
 ```
 
-The schema migrates in place on the next start and keeps your memories, so you never run a migration by hand.
+The schema migrates in place the next time rekal opens the database and keeps your memories, so you never run a migration by hand.
+
+rekal 4 removed the MCP server. If you upgrade from rekal 3, follow [Upgrading from rekal 3](setup/index.md#upgrading-from-rekal-3).
 
 Update the Claude Code plugin as well, since its hooks run the rekal version the plugin pins. Third-party marketplaces do not auto-update by default ([keep plugins updated](https://code.claude.com/docs/en/plugins/install#keep-plugins-updated)), so refresh it by hand:
 
@@ -35,7 +37,7 @@ Memories arrive with your first prompt, not at session start, and only when one 
 
 ### Memories are not stored
 
-`claude mcp list` should show `rekal`. If it does not, run the `claude mcp add` command from [Claude Code](setup/claude-code.md) again.
+Run `rekal health` from the agent's shell. If the command is not found, rekal is not on the `PATH` the agent's shell sees: install it with `uv tool install rekal`, or in Claude Code check that the plugin is installed, since its `SessionStart` hook puts rekal on that `PATH`. If `rekal store` exits with code 3, memory is read-only: unset `REKAL_READONLY` or make the database file writable.
 
 ### Hooks or skills are missing after a plugin update
 

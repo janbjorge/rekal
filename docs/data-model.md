@@ -45,7 +45,7 @@ A vec0 virtual table, `(id TEXT PRIMARY KEY, embedding float[384])`. Virtual tab
 ## Write semantics
 
 - `store(content, project?, tags?)` inserts the row and its embedding.
-- `replace(old_id, content, ...)` stores the new memory and deletes the old one, so one topic has one memory and there is no link graph. Project and tags carry over from the old row unless overridden. This backs the `memory_store(replaces=...)` tool.
+- `replace(old_id, content, ...)` stores the new memory and deletes the old one, so one topic has one memory and there is no link graph. Project and tags carry over from the old row unless overridden. This backs `rekal store --replaces`.
 - `delete(id)` and `prune(project?/before?)` remove rows and their vector rows.
 
 ## Invariants
