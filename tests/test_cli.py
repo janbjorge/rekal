@@ -9,8 +9,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from typer.testing import CliRunner, Result
 
 from rekal.__main__ import (
+    EXIT_NOT_FOUND,
+    EXIT_USAGE,
+    MAX_MEMORY_CHARS,
+    app,
     main,
     run_export,
     run_health,
@@ -18,6 +23,7 @@ from rekal.__main__ import (
     run_recall,
 )
 from rekal.adapters.sqlite_adapter import SqliteDatabase
+from rekal.models import MemoryResult
 
 from .conftest import deterministic_embed
 
@@ -487,3 +493,145 @@ def test_main_prune_rejects_negative_older_than_days() -> None:
             main()
         assert e.value.code == 2
         assert asyncio.run(count()) == 1
+
+
+# --- store / delete ---------------------------------------------------------
+
+cli = CliRunner()
+
+
+async def read_all(db_path: str) -> list[MemoryResult]:
+    async with SqliteDatabase.session(db_path, deterministic_embed) as db:
+        return await db.memory_timeline(limit=100)
+
+
+def invoke(db_path: str, *args: str, stdin: str | None = None) -> Result:
+    with patch_embedder:
+        return cli.invoke(app, ["--db", db_path, *args], input=stdin)
+
+
+def test_store_creates_db_and_prints_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("REKAL_PROJECT", raising=False)
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "nested" / "memory.db")
+        result = invoke(db_path, "store", "Ruff over Black", "--tag", "style", "--tag", "ruff")
+        assert result.exit_code == 0
+        memory_id = result.stdout.split()[2]
+        [memory] = asyncio.run(read_all(db_path))
+        assert result.stdout.strip() == f"Stored memory {memory.id}"
+        assert memory_id == memory.id
+        assert memory.content == "Ruff over Black"
+        assert memory.tags == ["style", "ruff"]
+        assert memory.project is None
+
+
+def test_store_reads_stdin_and_uses_env_project(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("REKAL_PROJECT", "env-proj")
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "memory.db")
+        brief = "Auth brief — keywords: jwt\nMechanism line.\nDeviations: none found\n"
+        assert invoke(db_path, "store", stdin=brief).exit_code == 0
+        assert invoke(db_path, "store", "-", stdin="Second via dash").exit_code == 0
+        memories = asyncio.run(read_all(db_path))
+        assert {m.content for m in memories} == {brief.strip(), "Second via dash"}
+        assert {m.project for m in memories} == {"env-proj"}
+
+
+def test_store_json() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "memory.db")
+        result = invoke(db_path, "store", "A fact", "--format", "json")
+        assert result.exit_code == 0
+        [memory] = asyncio.run(read_all(db_path))
+        assert json.loads(result.stdout) == {"id": memory.id, "replaces": None}
+
+
+def test_store_replaces_keeps_old_project_and_tags(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("REKAL_PROJECT", "frontend")
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "memory.db")
+        invoke(db_path, "store", "Old backend fact", "--project", "backend", "--tag", "deploy")
+        [old] = asyncio.run(read_all(db_path))
+        result = invoke(db_path, "store", "New backend fact", "--replaces", old.id)
+        assert result.exit_code == 0
+        [new] = asyncio.run(read_all(db_path))
+        assert result.stdout.strip() == f"Stored memory {new.id} (replaces {old.id})"
+        assert (new.content, new.project, new.tags) == ("New backend fact", "backend", ["deploy"])
+
+
+def test_store_replaces_json() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "memory.db")
+        invoke(db_path, "store", "Old fact")
+        [old] = asyncio.run(read_all(db_path))
+        result = invoke(db_path, "store", "New fact", "--replaces", old.id, "--format", "json")
+        [new] = asyncio.run(read_all(db_path))
+        assert json.loads(result.stdout) == {"id": new.id, "replaces": old.id}
+
+
+def test_store_replaces_missing_id_exits_not_found() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "memory.db")
+        result = invoke(db_path, "store", "Replacement", "--replaces", "nonexistent")
+        assert result.exit_code == EXIT_NOT_FOUND
+        assert "not found" in result.stderr
+        assert asyncio.run(read_all(db_path)) == []
+
+
+@pytest.mark.parametrize(
+    ("args", "stdin", "message"),
+    [
+        (["store"], "   \n", "Nothing to store"),
+        (["store", "x" * (MAX_MEMORY_CHARS + 1)], None, "limit is"),
+    ],
+)
+def test_store_rejects_bad_content(args: list[str], stdin: str | None, message: str) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "memory.db")
+        result = invoke(db_path, *args, stdin=stdin)
+        assert result.exit_code == EXIT_USAGE
+        assert message in result.stderr
+        assert not Path(db_path).exists()
+
+
+def test_store_accepts_content_at_the_limit() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "memory.db")
+        assert invoke(db_path, "store", "x" * MAX_MEMORY_CHARS).exit_code == 0
+
+
+@pytest.mark.parametrize(
+    ("fmt", "expected"), [("text", "Deleted memory {id}\n"), ("json", '{{"deleted": "{id}"}}\n')]
+)
+def test_delete(fmt: str, expected: str) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "memory.db")
+        invoke(db_path, "store", "To delete")
+        [memory] = asyncio.run(read_all(db_path))
+        result = invoke(db_path, "delete", memory.id, "--format", fmt)
+        assert result.exit_code == 0
+        assert result.stdout == expected.format(id=memory.id)
+        assert asyncio.run(read_all(db_path)) == []
+
+
+def test_delete_missing_id_exits_not_found() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "memory.db")
+        invoke(db_path, "store", "Keep me")
+        result = invoke(db_path, "delete", "nonexistent")
+        assert result.exit_code == EXIT_NOT_FOUND
+        assert "not found" in result.stderr
+
+
+def test_recall_finds_what_store_wrote() -> None:
+    # The round trip an agent runs: store, then recall by topic, with the id
+    # it would pass to --replaces.
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "memory.db")
+        invoke(db_path, "store", "Deploys run through the blue-green pipeline")
+        [memory] = asyncio.run(read_all(db_path))
+        result = invoke(
+            db_path, "recall", "--query", "Deploys run through the blue-green pipeline"
+        )
+        assert result.exit_code == 0
+        assert f"(id {memory.id})" in result.stdout

@@ -8,6 +8,7 @@ budget with trust framing and no store-only noise.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import tempfile
@@ -17,8 +18,16 @@ from typing import cast
 import aiosqlite
 import pytest
 from mcp.server.mcpserver import Context
+from typer.testing import CliRunner
 
-from rekal.__main__ import RECALL_BUDGET_CHARS, RECALL_POINTER_CHARS, render_recall, run_recall
+from rekal.__main__ import (
+    EXIT_READONLY,
+    RECALL_BUDGET_CHARS,
+    RECALL_POINTER_CHARS,
+    app,
+    render_recall,
+    run_recall,
+)
 from rekal.adapters.app_context import AppContext
 from rekal.adapters.mcp_adapter import RECALL_INSTRUCTIONS, create_server, lifespan
 from rekal.adapters.sqlite_adapter import SqliteDatabase
@@ -149,6 +158,22 @@ async def test_readonly_store_fails() -> None:
         async with SqliteDatabase.session(str(path), deterministic_embed, readonly=True) as db:
             with pytest.raises(aiosqlite.OperationalError):
                 await db.store("should never land")
+
+
+# --- CLI writes on a read-only DB -------------------------------------------
+
+
+@pytest.mark.parametrize("args", [["store", "should never land"], ["delete", "someid"]])
+def test_cli_writes_refused_on_frozen_db(args: list[str]) -> None:
+    # A frozen seed must stay byte-identical, and the refusal must carry its
+    # own exit code so an agent can tell "read-only" from "not found".
+    with tempfile.TemporaryDirectory() as tmp:
+        path = asyncio.run(make_frozen_db(tmp))
+        before = hashlib.sha256(path.read_bytes()).hexdigest()
+        result = CliRunner().invoke(app, ["--db", str(path), *args])
+        assert result.exit_code == EXIT_READONLY
+        assert "read-only" in result.stderr
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == before
 
 
 # --- crash-proof lifespan + tool degradation --------------------------------

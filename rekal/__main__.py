@@ -25,7 +25,23 @@ if TYPE_CHECKING:
 
 RecallFormat = Literal["text", "json"]
 
-app = typer.Typer(add_completion=False, no_args_is_help=True, help="rekal memory MCP server")
+APP_HELP = """\
+rekal: long-term memory for coding agents, in one SQLite file.
+
+Recall with `rekal recall --query '<topic terms>'`; store with
+`rekal store '<fact>'` (`--replaces <id>` updates a memory in place).
+
+Exit codes: 0 ok, 1 not found, 2 bad input, 3 memory is read-only."""
+
+# Distinct exit codes let an agent branch on the outcome without parsing text.
+EXIT_NOT_FOUND = 1
+EXIT_USAGE = 2
+EXIT_READONLY = 3
+
+# One memory must fit the 4800-char recall budget with its header.
+MAX_MEMORY_CHARS = 4000
+
+app = typer.Typer(add_completion=False, no_args_is_help=True, help=APP_HELP)
 hook_app = typer.Typer(help="Claude Code hook handlers (read hook JSON on stdin).")
 app.add_typer(hook_app, name="hook", hidden=True)
 
@@ -235,6 +251,82 @@ async def run_recall(
         print(output)
 
 
+def fail(message: str, code: int) -> typer.Exit:
+    """Print *message* to stderr and return the exit to raise with *code*."""
+    print(message, file=sys.stderr)
+    return typer.Exit(code)
+
+
+def read_content(content: str | None) -> str:
+    """The memory text: the argument, or stdin when it is omitted or `-`.
+
+    Stdin takes a multi-line brief from a heredoc without shell quoting."""
+    text = sys.stdin.read() if content in (None, "-") else content
+    text = (text or "").strip()
+    if not text:
+        raise fail("Nothing to store: pass the memory as an argument or on stdin.", EXIT_USAGE)
+    if len(text) > MAX_MEMORY_CHARS:
+        raise fail(
+            f"Memory is {len(text)} characters; the limit is {MAX_MEMORY_CHARS}. "
+            "Distill it, or split it into separate memories.",
+            EXIT_USAGE,
+        )
+    return text
+
+
+def ensure_writable(db_path: str) -> None:
+    from rekal.config import resolve_readonly
+
+    if resolve_readonly(db_path):
+        raise fail(f"rekal memory is read-only here ({db_path}); nothing changed.", EXIT_READONLY)
+
+
+async def run_store(
+    db_path: str,
+    content: str,
+    *,
+    project: str | None,
+    tags: list[str] | None,
+    replaces: str | None,
+    fmt: RecallFormat,
+) -> None:
+    """Store a memory, creating the DB on first use. `replaces` swaps an
+    existing memory for this one; its project and tags carry over unless given."""
+    from rekal.adapters.sqlite_adapter import SqliteDatabase
+    from rekal.embeddings import FastEmbedder
+
+    ensure_writable(db_path)
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    async with SqliteDatabase.session(db_path, FastEmbedder()) as db:
+        if replaces is None:
+            memory_id = await db.store(content, project=project, tags=tags)
+        else:
+            try:
+                memory_id = await db.replace(replaces, content, project=project, tags=tags)
+            except ValueError:
+                raise fail(
+                    f"Memory {replaces} not found; nothing stored.", EXIT_NOT_FOUND
+                ) from None
+    if fmt == "json":
+        print(json.dumps({"id": memory_id, "replaces": replaces}))
+    elif replaces is None:
+        print(f"Stored memory {memory_id}")
+    else:
+        print(f"Stored memory {memory_id} (replaces {replaces})")
+
+
+async def run_delete(db_path: str, memory_id: str, *, fmt: RecallFormat) -> None:
+    ensure_writable(db_path)
+    async with open_db(db_path) as db:
+        deleted = await db.delete(memory_id)
+    if not deleted:
+        raise fail(f"Memory {memory_id} not found", EXIT_NOT_FOUND)
+    if fmt == "json":
+        print(json.dumps({"deleted": memory_id}))
+    else:
+        print(f"Deleted memory {memory_id}")
+
+
 async def run_prune(
     db_path: str,
     *,
@@ -319,7 +411,12 @@ def export(ctx: typer.Context) -> None:
     asyncio.run(run_export(get_db_path(ctx.obj)))
 
 
-@app.command(help="Print memories for hook context injection")
+@app.command(
+    help=(
+        "Recall memories: hybrid search on --query, else the most recent. Text is "
+        "what the hook injects (with ids to pass to `store --replaces`)."
+    )
+)
 def recall(
     ctx: typer.Context,
     project: Annotated[
@@ -328,7 +425,7 @@ def recall(
     query: Annotated[
         str | None, typer.Option(help="Hybrid-search query. Omit for recency-ordered recall.")
     ] = None,
-    limit: Annotated[int, typer.Option(help="Max memories to return")] = 10,
+    limit: Annotated[int, typer.Option(min=1, max=50, help="Max memories to return")] = 10,
     fmt: Annotated[RecallFormat, typer.Option("--format", help="Output format")] = "text",
 ) -> None:
     asyncio.run(
@@ -340,6 +437,59 @@ def recall(
             fmt=fmt,
         )
     )
+
+
+@app.command(
+    help=(
+        "Store a durable memory: a distilled 1-2 sentence fact, or one 350-500 word "
+        "subsystem brief (headline with keywords, mechanism, 'Deviations:' section). "
+        "Code claims carry (relative/path.py:LINE symbol) anchors. Never store secrets."
+    )
+)
+def store(
+    ctx: typer.Context,
+    content: Annotated[
+        str | None,
+        typer.Argument(
+            help=f"The memory text, at most {MAX_MEMORY_CHARS} characters. Omit or pass - "
+            "to read it from stdin.",
+            show_default=False,
+        ),
+    ] = None,
+    *,
+    project: Annotated[
+        str | None, typer.Option(help="Project scope (default: $REKAL_PROJECT)")
+    ] = None,
+    tags: Annotated[
+        list[str] | None, typer.Option("--tag", help="Tag the memory; repeat for more tags")
+    ] = None,
+    replaces: Annotated[
+        str | None,
+        typer.Option(help="Id of the memory this one supersedes; that memory is deleted"),
+    ] = None,
+    fmt: Annotated[RecallFormat, typer.Option("--format", help="Output format")] = "text",
+) -> None:
+    text = read_content(content)
+    asyncio.run(
+        run_store(
+            get_db_path(ctx.obj),
+            text,
+            # A replacement keeps the old memory's project unless one is given.
+            project=project if replaces else project or os.environ.get("REKAL_PROJECT"),
+            tags=tags or None,
+            replaces=replaces,
+            fmt=fmt,
+        )
+    )
+
+
+@app.command(help="Delete one memory by id")
+def delete(
+    ctx: typer.Context,
+    memory_id: Annotated[str, typer.Argument(help="Id of the memory to delete")],
+    fmt: Annotated[RecallFormat, typer.Option("--format", help="Output format")] = "text",
+) -> None:
+    asyncio.run(run_delete(get_db_path(ctx.obj), memory_id, fmt=fmt))
 
 
 @app.command(help="Bulk-delete memories by scope (project/age)")
