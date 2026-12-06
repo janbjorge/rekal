@@ -1,6 +1,6 @@
 # Grok Build (Cursor)
 
-Cursor is now called Grok Build ([cursor.com](https://cursor.com/)). This page sets up rekal in both of its surfaces, the Agents Window editor and the `grok` Terminal UI, so the agent recalls memory at the start of each task. First [install rekal](../index.md#install).
+Cursor is now called Grok Build ([cursor.com](https://cursor.com/)). It has two surfaces, the Agents Window editor and the `grok` Terminal UI, and one config file sets rekal up in both. [Install rekal](../index.md#install) first.
 
 ## Register the server
 

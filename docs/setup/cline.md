@@ -1,10 +1,10 @@
 # Cline
 
-After this page, Cline starts rekal as an MCP server and recalls relevant memories at the start of each task.
+Cline runs rekal as a local MCP server, in the VS Code extension and in the Cline CLI. [Install rekal](../index.md#install) first.
 
 ## Register the server
 
-In the Cline VS Code extension, click the MCP Servers icon, open the Configure tab, and click Configure MCP Servers. The Cline CLI reads the same format from `~/.cline/data/settings/cline_mcp_settings.json` ([Cline MCP docs](https://docs.cline.bot/mcp/mcp-overview)). Add rekal under `mcpServers`, with environment variables in `env` ([Cline MCP docs](https://docs.cline.bot/mcp/mcp-overview)):
+In the Cline VS Code extension, click the MCP Servers icon, open the Configure tab, and click Configure MCP Servers. The Cline CLI reads the same format from `~/.cline/data/settings/cline_mcp_settings.json`. Add rekal under `mcpServers`, with environment variables in `env` ([Cline MCP docs](https://docs.cline.bot/mcp/mcp-overview)):
 
 ```json
 {
@@ -22,7 +22,7 @@ In the Cline VS Code extension, click the MCP Servers icon, open the Configure t
 }
 ```
 
-`REKAL_PROJECT` scopes memories to one project. Leave it out for global memory. See [Environment variables](../reference.md#environment-variables) for the other settings. If the `rekal` command is not found, [install rekal](../index.md#install) first.
+`REKAL_PROJECT` scopes memories to one project. Leave it out for global memory. See [Environment variables](../reference.md#environment-variables) for the other settings.
 
 From a terminal, the Cline CLI can add the same server without editing the file ([Cline CLI reference](https://docs.cline.bot/cli/cli-reference)):
 

@@ -1,10 +1,10 @@
 # Devin Desktop (Windsurf)
 
-Windsurf is now Devin Desktop, and its default agent is Devin Local ([Devin Desktop FAQ](https://docs.devin.ai/desktop/devin-desktop-faq), [Devin Local docs](https://docs.devin.ai/desktop/devin-local/overview)). After this page, Devin Local can call rekal's memory tools and recalls memory at the start of each task.
+Windsurf is now Devin Desktop, and its default agent is Devin Local ([Devin Desktop FAQ](https://docs.devin.ai/desktop/devin-desktop-faq), [Devin Local docs](https://docs.devin.ai/desktop/devin-local/overview)). This page sets rekal up for Devin Local. [Install rekal](../index.md#install) first.
 
 ## Register the server
 
-First [install rekal](../index.md#install). Devin Local shares its agent harness with Devin CLI, so it reads MCP servers from the Devin CLI config files ([Devin Local customizations](https://docs.devin.ai/desktop/devin-local/customizations)). The user file `~/.config/devin/mcp_config.json` applies to every project, and `.devin/mcp_config.json` in a repository applies to that project only ([MCP configuration](https://docs.devin.ai/cli/extensibility/mcp/configuration)).
+Devin Local shares its agent harness with Devin CLI, so it reads MCP servers from the Devin CLI config files ([Devin Local customizations](https://docs.devin.ai/desktop/devin-local/customizations)). The user file `~/.config/devin/mcp_config.json` applies to every project, and `.devin/mcp_config.json` in a repository applies to that project only ([MCP configuration](https://docs.devin.ai/cli/extensibility/mcp/configuration)).
 
 Add rekal to `~/.config/devin/mcp_config.json` ([MCP configuration](https://docs.devin.ai/cli/extensibility/mcp/configuration)):
 

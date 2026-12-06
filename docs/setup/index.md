@@ -1,6 +1,6 @@
 # Setup
 
-rekal works in any agent that speaks MCP, and the setup is the same three steps everywhere. Only the file names differ.
+rekal works in any agent that speaks MCP. The setup is the same three steps in each one, with different file names and commands.
 
 First, [install rekal](../index.md#install) and register `rekal mcp` as a local stdio server in your agent's MCP config. Second, make the agent recall at the start of a task. In Claude Code the rekal plugin's hooks do this. Every other agent needs one line in the instructions file it reads:
 

@@ -1,6 +1,6 @@
 # Claude Code
 
-This page registers rekal with Claude Code and installs the rekal plugin. From then on the plugin's hooks recall memories into each prompt and save new ones when a session compacts or ends, so you never ask the agent to remember.
+Claude Code is the one agent rekal ships a plugin for. Once the server is registered and the plugin is installed, the plugin's hooks recall memories into each prompt and save new ones when a session compacts or ends, so you never ask the agent to remember.
 
 ## Register the server and install the plugin
 

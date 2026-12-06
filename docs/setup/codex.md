@@ -1,6 +1,6 @@
 # Codex CLI
 
-After this page, Codex CLI starts rekal as an MCP server and checks your memories before it starts work on a task.
+Codex CLI runs rekal as a local MCP server. [Install rekal](../index.md#install) first.
 
 ## Register the server
 
@@ -15,7 +15,7 @@ args = ["mcp"]
 REKAL_PROJECT = "my-project"
 ```
 
-Leave out the `[mcp_servers.rekal.env]` table for global memory. The [Environment variables](../reference.md#environment-variables) reference lists the other settings. If you have not installed it yet, [install rekal](../index.md#install) first.
+Leave out the `[mcp_servers.rekal.env]` table for global memory. The [Environment variables](../reference.md#environment-variables) reference lists the other settings.
 
 You can also register the server from the command line ([Codex MCP docs](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)):
 

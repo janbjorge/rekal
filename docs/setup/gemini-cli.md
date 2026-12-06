@@ -1,6 +1,6 @@
 # Gemini CLI
 
-This page connects rekal to Gemini CLI as an MCP server and tells the agent to recall memory at the start of each task. You need to [install rekal](../index.md#install) first.
+Gemini CLI runs rekal as a local MCP server. [Install rekal](../index.md#install) first.
 
 ## Register the server
 
@@ -38,7 +38,7 @@ Call memory_build_context with your current task before exploring the codebase.
 
 ## Built-in memory
 
-Gemini CLI saves facts when you ask it to remember something, by editing its `GEMINI.md` memory files ([Gemini CLI memory guide](https://geminicli.com/docs/cli/tutorials/memory-management/)). Ask rekal to store them instead, so facts live in one place. The background extraction setting `experimental.autoMemory` is off by default; leave it off ([Gemini CLI configuration](https://geminicli.com/docs/reference/configuration/)).
+Gemini CLI saves facts when you ask it to remember something, by editing its `GEMINI.md` memory files ([Gemini CLI memory guide](https://geminicli.com/docs/cli/tutorials/memory-management/)). Ask the agent to store them in rekal instead, so that facts live in one place. The background extraction setting `experimental.autoMemory` is off by default; leave it off ([Gemini CLI configuration](https://geminicli.com/docs/reference/configuration/)).
 
 ## Check that it works
 

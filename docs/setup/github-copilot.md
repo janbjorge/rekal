@@ -1,10 +1,10 @@
 # GitHub Copilot
 
-This page connects rekal to GitHub Copilot in VS Code agent mode and in the Copilot CLI. At the end, Copilot can recall and store memories through rekal's three tools.
+GitHub Copilot runs rekal as a local MCP server in VS Code agent mode and in the Copilot CLI. [Install rekal](../index.md#install) first.
 
 ## Register the server
 
-First [install rekal](../index.md#install). VS Code and the Copilot CLI read the same user-level file, `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json` when `COPILOT_HOME` is set). One entry there serves both ([VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), [Copilot CLI configuration directory](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference)).
+VS Code and the Copilot CLI read the same user-level file, `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json` when `COPILOT_HOME` is set). One entry there serves both ([VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), [Copilot CLI configuration directory](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference)).
 
 ### Copilot CLI
 

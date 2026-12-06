@@ -1,6 +1,6 @@
 # OpenCode
 
-This page connects rekal to OpenCode as a local MCP server and makes the agent recall memory at the start of each task. First [install rekal](../index.md#install).
+OpenCode runs rekal as a local MCP server. [Install rekal](../index.md#install) first.
 
 ## Register the server
 
