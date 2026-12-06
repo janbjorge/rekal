@@ -59,7 +59,7 @@ return 1.0 - math.exp(score)
 
 FTS5 returns BM25 as a **negative** number where *more negative = better
 match*. `1 - e^score` maps that to `(0, 1)`: a very negative score → ~1.0, a
-score near 0 → ~0.0 (stop-word-only matches count for almost nothing), and
+score near 0 → ~0.0, and
 any non-negative score (no real signal) is floored to 0.0.
 
 ### `normalize_vec(distance)`: L2 distance → similarity
@@ -102,17 +102,20 @@ scores every survivor in Python.
 1. **Vector lookup**: scan the project's rows (`m.project IS ?`), compute
    `vec_distance_l2`, order by distance, `LIMIT limit × 3`. Yields
    `{id: distance}` plus the row.
-2. **FTS lookup**: `quote_fts(query)`, then `memories_fts MATCH ?`
+2. **FTS lookup**: `quote_fts(query)` (stop words dropped), then `memories_fts MATCH ?`
    filtered by `m.project IS ?`, ordered by `bm25(memories_fts, 1.0, 1.0, 0.0)`
    (project has weight 0: a prompt naming the project adds no keyword score),
-   `LIMIT limit × 3`. Yields `{id: bm25}` plus the row. Skipped
+   `LIMIT limit × 3`. Yields `{id: bm25}` plus the row. A second
+   lookup joins the same tokens with implicit AND and yields the ids of
+   rows holding every token (for the gate in step 5). Both are skipped
    entirely if the query has no usable tokens.
 3. **Union**: `candidate_ids = vec_ids ∪ fts_ids`. Empty union returns
    `[]` immediately.
 4. **Rows**: both lookups already return full rows of the requested
    project (null-safe equality, so `None` means global only); no fetch.
 5. **Score**: compute the hybrid score and recency-free relevance; drop rows
-   below either active floor; write `mem.score` and `mem.relevance`.
+   below the `min_relevance` floor (see "Injection gate" below); write
+   `mem.score` and `mem.relevance`.
 6. **Sort + slice**: descending by score, take `limit`.
 
 ### Why `k = limit × 3`
@@ -139,15 +142,23 @@ has `created_at`).
 ### FTS query handling (`quote_fts`)
 
 ```python
-tokens = query.replace('"', " ").replace("\x00", "").split()
-return " OR ".join(f'"{t}"' for t in tokens)
+words = query.replace('"', " ").replace("\x00", "").split()
+kept = [w for w in dict.fromkeys(words) if w.strip(string.punctuation).lower() not in STOP_WORDS]
+return " OR ".join(f'"{t}"' for t in kept[:FTS_MAX_TOKENS])
 ```
 
 Every whitespace token is wrapped in FTS5 phrase quotes, so user input is
-always literal text, never FTS5 operators (`AND`, `*`, `NEAR`, column
-filters). Tokens are joined with `OR`, so any token can produce an FTS hit and BM25
-ranks memories by how many and how rare the matching words are. Common
-words match widely but score near zero after `normalize_fts`.
+always literal text, never FTS5 operators (`*`, `NEAR`, column filters;
+`AND` / `OR` / `NOT` are stop words and never get that far). Tokens are
+joined with `OR`, so any token can produce an FTS hit and BM25 ranks
+memories by how many and how rare the matching words are.
+
+`STOP_WORDS` is a fixed list of English function words and chat filler
+(`yes`, `ok`, `thanks`, `please`). A token is checked case-insensitively
+with surrounding punctuation stripped, so `That?` and `thanks,` drop out.
+The list is needed because BM25's IDF only zeroes a word that occurs in
+most rows: in a small DB of short memories, `do` or `that` sits in a
+minority of rows and scores like a rare term.
 
 ---
 
@@ -230,6 +241,14 @@ Set team-wide defaults in `.rekal/config.yml` (committed).
   uses the same configured floor when its `min_score` is omitted: when every hit
   falls below the floor the hook injects nothing, because benchmarking
   showed an off-topic injected memory costs more than no memory at all.
+  An FTS hit counts toward the floor only when the row holds every query
+  token (stop words aside), which is a keyword-style match. When it holds
+  only some of them, the floor reads the vector part alone: in a whole
+  prompt a partial hit is often one incidental word ("run", "error",
+  "good"), and `normalize_fts` saturates on a single word that is rare in
+  the DB. Ranking and the reported `relevance` still use the full FTS
+  score. A row outside the vector pool has no measured distance and gets
+  no vector credit, so a partial FTS hit on it never passes a nonzero floor.
   0.0625 equals the old 0.25 hybrid cut for a brand-new memory, but
   old memories no longer fall out. Harmful and useful recalls overlapped in
   calibration, so the floor is deliberately low. See [`benchmarks/CALIBRATION.md`](../benchmarks/CALIBRATION.md).
@@ -238,8 +257,10 @@ Set team-wide defaults in `.rekal/config.yml` (committed).
 - **Replaced rows never appear.** `memory_store(replaces=<old_id>)`
   deletes the old row outright; there is no superseded-but-lingering
   state.
-- **FTS tokens are OR-ed.** Any token can match; common words add little
-  because BM25 gives them low IDF and `normalize_fts` maps that to ~0.
+- **FTS tokens are OR-ed.** Any non-stop-word token can match and lift a
+  row's rank. Matching one word of a longer prompt does not, alone, pass
+  the injection gate; the row must also match every token or have vector
+  support.
 
 ---
 

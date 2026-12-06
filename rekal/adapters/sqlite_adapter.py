@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import string
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -197,10 +198,41 @@ async def init_readonly_connection(db: aiosqlite.Connection) -> None:
 FTS_MAX_TOKENS = 128
 
 
+# English function words and chat filler. In a small DB of short memories BM25
+# scores these like rare terms (IDF only zeroes words in most rows), so a chatty
+# prompt ("yes do that") would pass the injection gate on them alone.
+# fmt: off
+STOP_WORDS = frozenset({
+    "a", "about", "after", "again", "all", "also", "am", "an", "and", "any", "are", "as", "at",
+    "be", "been", "before", "being", "but", "by", "can", "could", "did", "do", "does", "doing",
+    "done", "for", "from", "had", "has", "have", "having", "he", "her", "here", "hers", "him",
+    "his", "how", "i", "if", "in", "into", "is", "it", "its", "itself", "just", "let", "lets",
+    "me", "my", "no", "nor", "not", "now", "of", "off", "on", "once", "only", "or", "other", "our",
+    "ours", "out", "over", "own", "same", "she", "should", "so", "some", "such", "than", "that",
+    "the", "their", "theirs", "them", "then", "there", "these", "they", "this", "those", "through",
+    "to", "too", "under", "until", "up", "very", "was", "we", "were", "what", "when", "where",
+    "which", "while", "who", "whom", "whose", "why", "will", "with", "would", "yes", "yeah", "yep",
+    "you", "your", "yours", "ok", "okay", "sure", "thanks", "thank", "please", "hi", "hey",
+})
+# fmt: on
+
+
+def fts_tokens(query: str) -> list[str]:
+    """The first FTS_MAX_TOKENS unique non-stop-word tokens, quoted as FTS5 literals.
+
+    A token is checked against STOP_WORDS case-insensitively with surrounding
+    punctuation stripped, roughly as the unicode61 tokenizer would index it.
+    """
+    words = query.replace('"', " ").replace("\x00", "").split()
+    kept = [
+        w for w in dict.fromkeys(words) if w.strip(string.punctuation).lower() not in STOP_WORDS
+    ]
+    return [f'"{t}"' for t in kept[:FTS_MAX_TOKENS]]
+
+
 def quote_fts(query: str) -> str:
-    """Quote the first FTS_MAX_TOKENS unique tokens as FTS5 literals, OR-joined for BM25."""
-    tokens = list(dict.fromkeys(query.replace('"', " ").replace("\x00", "").split()))
-    return " OR ".join(f'"{t}"' for t in tokens[:FTS_MAX_TOKENS])
+    """OR-join the query's FTS tokens for BM25: any one of them is a hit."""
+    return " OR ".join(fts_tokens(query))
 
 
 def now_utc() -> str:
@@ -382,9 +414,10 @@ class SqliteDatabase:
 
         # FTS search: candidate rows + BM25 scores, same project filter.
         # bm25 weight 0 on project: the filter already pins it, a prompt naming it must not match.
-        fts_query = quote_fts(query)
+        tokens = fts_tokens(query)
         fts_rows: dict[str, tuple[MemoryResult, float]] = {}
-        if fts_query:
+        full_match_ids: set[str] = set()
+        if tokens:
             async with self.db.execute(
                 """
                 SELECT m.*, bm25(memories_fts, 1.0, 1.0, 0.0) AS fts_rank
@@ -394,10 +427,22 @@ class SqliteDatabase:
                 ORDER BY fts_rank
                 LIMIT ?
                 """,
-                (fts_query, project, limit * 3),
+                (quote_fts(query), project, limit * 3),
             ) as cursor:
                 async for row in cursor:
                     fts_rows[row["id"]] = (row_to_memory(row), row["fts_rank"])
+            # Rows holding every token (implicit AND): the keyword-style match.
+            async with self.db.execute(
+                """
+                SELECT m.id
+                FROM memories_fts
+                JOIN memories m ON m.rowid = memories_fts.rowid
+                WHERE memories_fts MATCH ? AND m.project IS ?
+                """,
+                (" ".join(tokens), project),
+            ) as cursor:
+                async for row in cursor:
+                    full_match_ids.add(row["id"])
 
         candidates = {cid: mem for cid, (mem, _) in (vec_rows | fts_rows).items()}
 
@@ -411,7 +456,13 @@ class SqliteDatabase:
             )
             score = combine_scores(raw, weights)
             content_relevance = relevance(raw, weights)
-            if content_relevance < min_relevance:
+            # Gate only: FTS counts toward the floor when the row holds every
+            # query token (a keyword-style match). A partial hit is often one
+            # incidental word, so the floor then reads the vector part alone.
+            gate = content_relevance
+            if cid not in full_match_ids:
+                gate = relevance(RawScores(vec_score=raw.vec_score), weights)
+            if gate < min_relevance:
                 continue
             mem.score = score
             mem.relevance = content_relevance

@@ -163,6 +163,32 @@ def test_user_prompt_injects_query_memory() -> None:
         assert "rekal" in ctx
 
 
+def test_user_prompt_filler_injects_no_memory_block() -> None:
+    # "do" and "that" occur in a minority of rows, where BM25 rates them as
+    # rare terms; a filler prompt must still get the directive alone.
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "test.db")
+        asyncio.run(
+            make_db(
+                db_path,
+                ("Always do the schema migration before deploying", None),
+                ("Note that the cache is disabled in tests", None),
+                ("Ruff replaces flake8 and isort", None),
+                ("Postgres runs in docker compose", None),
+                ("Frontend bundles with vite", None),
+            )
+        )
+        with patch_embedder:
+            result = runner.invoke(
+                app,
+                ["--db", db_path, "hook", "user-prompt-submit"],
+                input=json.dumps({"prompt": "yes do that"}),
+            )
+        ctx = injected_context(result, "UserPromptSubmit")
+        assert "## rekal memory" not in ctx
+        assert "rekal" in ctx
+
+
 @pytest.mark.parametrize("stdin", ["", "{}", '{"prompt": ""}', "[]", "not json"])
 def test_user_prompt_directive_when_no_prompt(stdin: str) -> None:
     # No usable prompt → recall skipped, directive-only. A stored memory would

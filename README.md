@@ -216,7 +216,7 @@ scoring:
 
 If the file does not parse or a value is invalid, rekal ignores the whole file and uses the defaults.
 
-`min_relevance` applies only to the keyword and vector part of the score, so recency cannot lift a weak match into your context. When the best match is below the floor, the hook injects no memories. [CALIBRATION.md](https://github.com/janbjorge/rekal/blob/main/benchmarks/CALIBRATION.md) explains how the default was chosen. [docs/scoring.md](https://github.com/janbjorge/rekal/blob/main/docs/scoring.md) is the full ranking reference, with a tuning guide.
+`min_relevance` applies only to the keyword and vector part of the score, so recency cannot lift a weak match into your context. A keyword match counts toward it only when the memory contains every word of the query (common words such as "the" or "yes" are ignored); otherwise only vector similarity counts. When the best match is below the floor, the hook injects no memories. [CALIBRATION.md](https://github.com/janbjorge/rekal/blob/main/benchmarks/CALIBRATION.md) explains how the default was chosen. [docs/scoring.md](https://github.com/janbjorge/rekal/blob/main/docs/scoring.md) is the full ranking reference, with a tuning guide.
 
 ## How it works
 

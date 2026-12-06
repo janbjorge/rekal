@@ -18,6 +18,18 @@ Update 2026-12-02: the default is now `0.0625`. It replaces the hybrid
 which dropped old memories regardless of relevance. The sweep above ran with
 that hybrid floor still in place.
 
+Update 2026-12-06: the floor value is unchanged, but what passes it changed.
+FTS queries drop English stop words and chat filler, and an FTS hit counts
+toward the floor only when the memory matches every query token; otherwise
+the floor reads the vector part alone. On v3.5.0, 9 of 12 chatty prompts
+("yes do that", "go ahead") injected a block on the pydantic seed and 10 of
+12 on sqlmodel, carried by one incidental word with no vector support. After
+the change: 0 of 12 and 1 of 12 (sqlmodel "continue", a one-word query that
+literally matches two memories). Tier-1 hit@1 / MRR / right_in_top10 /
+right_injected and bare-identifier recall did not drop on either seed. This
+was validated offline only, against the frozen seed DBs with the real
+embedding model; no paid arm was rerun.
+
 This is a calibrated default, not an uncalibrated placeholder. Revisit it
 after the benchmark matrix covers more repositories.
 

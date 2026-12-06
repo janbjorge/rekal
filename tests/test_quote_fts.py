@@ -24,7 +24,7 @@ def test_two_bare_words() -> None:
 def test_double_quotes_are_word_separators() -> None:
     # `"` is treated as whitespace — phrase intent is not preserved.
     assert quote_fts('"hello world"') == '"hello" OR "world"'
-    assert quote_fts('he said "hello world"') == '"he" OR "said" OR "hello" OR "world"'
+    assert quote_fts('she said "hello world"') == '"said" OR "hello" OR "world"'
     assert quote_fts('foo"bar') == '"foo" OR "bar"'
 
 
@@ -62,21 +62,22 @@ def test_multiple_spaces_collapsed() -> None:
 # ── FTS5 boolean operators neutralised ───────────────────────────────────────
 
 
+# AND / OR / NOT are also stop words, so they are dropped before quoting.
 def test_and_operator_neutralised() -> None:
-    assert quote_fts("AND") == '"AND"'
+    assert quote_fts("AND") == ""
 
 
 def test_or_operator_neutralised() -> None:
-    assert quote_fts("OR") == '"OR"'
+    assert quote_fts("OR") == ""
 
 
 def test_not_operator_neutralised() -> None:
-    assert quote_fts("NOT") == '"NOT"'
+    assert quote_fts("NOT") == ""
 
 
 def test_boolean_expression_neutralised() -> None:
     result = quote_fts("foo AND bar OR NOT baz")
-    assert result == '"foo" OR "AND" OR "bar" OR "OR" OR "NOT" OR "baz"'
+    assert result == '"foo" OR "bar" OR "baz"'
 
 
 # ── FTS5 special syntax chars ────────────────────────────────────────────────
@@ -157,12 +158,33 @@ def test_very_long_query() -> None:
 
 
 def test_duplicates_dropped_in_first_occurrence_order() -> None:
-    assert quote_fts("b a b c a") == '"b" OR "a" OR "c"'
+    assert quote_fts("b x b c x") == '"b" OR "x" OR "c"'
 
 
 def test_distinct_tokens_capped_at_first_128() -> None:
     result = quote_fts(" ".join(f"t{i}" for i in range(1000)))
     assert result == " OR ".join(f'"t{i}"' for i in range(128))
+
+
+# ── Stop words ───────────────────────────────────────────────────────────────
+
+
+def test_stop_words_dropped_case_insensitively() -> None:
+    assert quote_fts("Yes DO That cache") == '"cache"'
+
+
+def test_stop_words_dropped_through_surrounding_punctuation() -> None:
+    # Punctuation is stripped only for the check; kept tokens stay as typed.
+    assert quote_fts("thanks, (the) that? cache?") == '"cache?"'
+
+
+def test_all_stop_words_produce_empty() -> None:
+    assert quote_fts("ok, can you do that?") == ""
+
+
+def test_cap_counts_only_kept_tokens() -> None:
+    words = ["the", "a"] + [f"t{i}" for i in range(200)]
+    assert quote_fts(" ".join(words)) == " OR ".join(f'"t{i}"' for i in range(128))
 
 
 # ── Output is always valid FTS5 ───────────────────────────────────────────────

@@ -230,9 +230,14 @@ async def test_search_vec_relevance_is_l2_on_unit_vectors() -> None:
         await db.close()
 
 
-async def test_search_project_name_in_prompt_does_not_match_every_memory(
-    db: SqliteDatabase,
-) -> None:
+def rate_limit_embed(text: str) -> bytes:
+    """Texts about rate limiting share axis 0; everything else is orthogonal."""
+    floats = [0.0] * 384
+    floats[0 if "rate limiting" in text else 1] = 1.0
+    return struct.pack("384f", *floats)
+
+
+async def test_search_project_name_in_prompt_does_not_match_every_memory() -> None:
     topics = [
         "database migrations",
         "css layout",
@@ -240,14 +245,90 @@ async def test_search_project_name_in_prompt_does_not_match_every_memory(
         "unit tests",
         "logging setup",
     ]
+    # The target matches only some prompt words, so it passes the floor on
+    # vector support: the embedder must see the prompt and target as related.
+    db = await SqliteDatabase.create(":memory:", rate_limit_embed)
+    try:
+        for proj in ["api", "web", "infra", "mobile", "docs"]:
+            for i in range(20):
+                await db.store(f"note {i} about {topics[i % 5]} zz{proj}{i}", project=proj)
+        target = await db.store("rate limiting uses a token bucket", project="api")
+        hits = await db.search(
+            "please add rate limiting to the api",
+            project="api",
+            weights=ScoringWeights(),
+            min_relevance=DEFAULT_MIN_RELEVANCE,
+        )
+        assert [m.id for m in hits] == [target]
+    finally:
+        await db.close()
+
+
+async def test_search_project_name_alone_does_not_pass_floor(db: SqliteDatabase) -> None:
+    # "api" matches every row of project api only through the project column,
+    # a full match, so the FTS score counts toward the floor. bm25 weight 0 on
+    # that column keeps it at 0; any other weight would pass every row.
+    # Five projects keep "api" in a minority of rows, so its IDF is positive.
     for proj in ["api", "web", "infra", "mobile", "docs"]:
-        for i in range(20):
-            await db.store(f"note {i} about {topics[i % 5]} zz{proj}{i}", project=proj)
-    target = await db.store("rate limiting uses a token bucket", project="api")
+        for i in range(10):
+            await db.store(f"note {i} about deploy pipeline zz{proj}{i}", project=proj)
     hits = await db.search(
-        "please add rate limiting to the api",
-        project="api",
-        weights=ScoringWeights(),
-        min_relevance=DEFAULT_MIN_RELEVANCE,
+        "api", project="api", weights=ScoringWeights(), min_relevance=DEFAULT_MIN_RELEVANCE
     )
-    assert [m.id for m in hits] == [target]
+    assert hits == []
+
+
+SMALL_DB = [
+    "Always do the schema migration before deploying",
+    "Note that the cache is disabled in tests",
+    "Ruff replaces flake8 and isort",
+    "Postgres runs in docker compose",
+    "Frontend bundles with vite",
+    "Secrets come from the vault",
+    "OOM from unbounded LRU cache in parser (parser/cache.py:40 ParseCache)",
+]
+
+
+async def test_search_stop_word_prompt_fails_floor(db: SqliteDatabase) -> None:
+    # "do" and "that" sit in a minority of rows, so BM25 gives them a high IDF;
+    # only the stop-word list keeps the filler prompt from clearing the floor.
+    for content in SMALL_DB:
+        await db.store(content)
+    hits = await db.search(
+        "yes do that", weights=ScoringWeights(), min_relevance=DEFAULT_MIN_RELEVANCE
+    )
+    assert hits == []
+
+
+async def test_search_incidental_word_without_vector_support_fails_floor(
+    db: SqliteDatabase,
+) -> None:
+    # "docker" matches one row, "restart" none, and the embedder sees no
+    # relation: a partial keyword hit alone must not pass the floor.
+    for content in SMALL_DB:
+        await db.store(content)
+    ungated = await db.search("restart docker", weights=ScoringWeights())
+    assert ungated[0].content == "Postgres runs in docker compose"
+    # Ranking and reported relevance are unchanged; only the gate differs.
+    assert (ungated[0].relevance or 0.0) > DEFAULT_MIN_RELEVANCE
+    gated = await db.search(
+        "restart docker", weights=ScoringWeights(), min_relevance=DEFAULT_MIN_RELEVANCE
+    )
+    assert gated == []
+
+
+async def test_search_bare_identifier_passes_floor_without_vector_support(
+    db: SqliteDatabase,
+) -> None:
+    # Keyword-style recall: every query token matches, so the FTS hit counts
+    # toward the floor even though the embedder gives no support.
+    for content in SMALL_DB:
+        await db.store(content)
+    hits = await db.search(
+        "ParseCache", weights=ScoringWeights(), min_relevance=DEFAULT_MIN_RELEVANCE
+    )
+    assert [m.content for m in hits] == [SMALL_DB[-1]]
+    pair = await db.search(
+        "the LRU ParseCache?", weights=ScoringWeights(), min_relevance=DEFAULT_MIN_RELEVANCE
+    )
+    assert [m.content for m in pair] == [SMALL_DB[-1]]
