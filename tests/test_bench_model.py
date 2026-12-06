@@ -103,3 +103,41 @@ def test_no_tier_message_lists_models_present(bench: ModuleType) -> None:
     assert "reported models present: ['claude-haiku-4-5', 'claude-opus-4-8[1m]']" in msg
     empty = bench.no_tier_message([{"pair": "p"}], "sonnet")
     assert "Requested models present: none; reported models present: none" in empty
+
+
+# --- rekal CLI in learn and warm-cli ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("block", "expected"),
+    [
+        ({"name": "Bash", "input": {"command": "rekal store --tag x <<'EOF'"}}, "Bash(rekal)"),
+        ({"name": "Bash", "input": {"command": "  rekal recall --query q"}}, "Bash(rekal)"),
+        ({"name": "Bash", "input": {"command": "rg rekal src"}}, "Bash"),
+        ({"name": "Bash", "input": {"command": "rekalx"}}, "Bash"),
+        ({"name": "Read", "input": {"file_path": "rekal"}}, "Read"),
+    ],
+)
+def test_tool_name_separates_rekal_calls(bench: ModuleType, block: dict, expected: str) -> None:
+    assert bench.tool_name(block) == expected
+
+
+def test_rekal_calls_stay_priced_as_shell(bench: ModuleType) -> None:
+    calls = {"Bash(rekal)": 2, "Bash": 1, "Read": 1}
+    assert bench.explore_reads(calls) == 4
+    assert bench.tool_summary(calls).startswith("4 tools | 2 memory")
+
+
+def test_learn_writes_through_the_cli(bench: ModuleType) -> None:
+    argv, env = bench.build_cmd("warm-seed", "fastapi", "q?", store=True)
+    allowed = argv[argv.index("--allowedTools") + 1]
+    assert "Bash(rekal store:*)" in allowed
+    assert "--mcp-config" not in argv
+    assert env["PATH"].startswith(str(Path(bench.rekal_bin()).parent))
+    assert "REKAL_READONLY" not in env
+
+
+@pytest.mark.parametrize("arm", ["cold", "warm-empty", "warm-seed"])
+def test_measured_arms_do_not_allow_rekal(bench: ModuleType, arm: str) -> None:
+    argv, _env = bench.build_cmd(arm, "fastapi", "q?")
+    assert "rekal" not in argv[argv.index("--allowedTools") + 1]

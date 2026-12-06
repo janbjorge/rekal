@@ -112,17 +112,13 @@ class Arm(StrEnum):
     COLD = "cold"
     WARM_EMPTY = "warm-empty"
     WARM_SEED = "warm-seed"
-    # Comparison arm, off by default: today's tool-recall shape (readonly MCP
-    # server mounted alongside the hook). One pilot slice quantifies what a
-    # model-initiated recall turn costs vs pure injection.
-    WARM_TOOL = "warm-tool"
     # Comparison arm, off by default: injection plus the shell escalation
-    # channel (`rekal recall` via Bash). No MCP, no schemas — prices the
-    # header's mid-task CLI hint against pure injection.
+    # channel (`rekal recall` via Bash). Prices the header's mid-task CLI hint
+    # against pure injection.
     WARM_CLI = "warm-cli"
 
 
-# The arms a normal `run` measures. WARM_TOOL/WARM_CLI are opt-in via --arms.
+# The arms a normal `run` measures. WARM_CLI is opt-in via --arms.
 DEFAULT_ARMS = (Arm.COLD, Arm.WARM_EMPTY, Arm.WARM_SEED)
 
 
@@ -135,14 +131,10 @@ Key = tuple[str, str, str]  # (pair, role, arm)
 
 # Read-only tool allowlist so exploration never hits a permission prompt.
 COLD_TOOLS = "Read,Grep,Glob,Bash(rg:*),Bash(fd:*),Bash(cat:*),Bash(head:*),Bash(wc:*)"
-# Measured warm arms mount NO MCP server at all: recall arrives by hook
-# injection, so their tool surface is byte-identical to cold and a rekal tool
-# call is structurally impossible. Only `learn` (writes) and the opt-in
-# warm-tool comparison arm mount the server.
-RECALL_TOOLS = "mcp__rekal__memory_build_context"
-LEARN_TOOLS = (
-    COLD_TOOLS + "," + RECALL_TOOLS + ",mcp__rekal__memory_store,mcp__rekal__memory_delete"
-)
+# Measured warm arms get cold's exact allowlist: recall arrives by hook
+# injection only. `learn` (writes) and the opt-in warm-cli arm also allow
+# the rekal CLI.
+LEARN_TOOLS = COLD_TOOLS + ",Bash(rekal recall:*),Bash(rekal store:*),Bash(rekal delete:*)"
 # Flags every headless invocation shares, regardless of arm.
 # --disallowedTools is load-bearing: --allowedTools only PRE-APPROVES, and
 # `dontAsk` auto-approves everything else — a cold pytorch run spawned an
@@ -165,13 +157,12 @@ HEADLESS = [
 
 @cache
 def rekal_bin() -> str:
-    """Absolute path to the rekal CLI, baked into hook/MCP commands.
+    """Absolute path to the rekal CLI, baked into hook commands.
 
     Prefers this repo's .venv so the benchmark measures the checked-out code,
     not a globally installed release. Falls back to PATH. Resolved once
-    (cached) because the warm settings.json and --mcp-config embed the
-    literal command and an isolated CLAUDE_CONFIG_DIR won't inherit a
-    shell alias.
+    (cached) because the warm settings.json embeds the literal command and
+    an isolated CLAUDE_CONFIG_DIR won't inherit a shell alias.
     """
     local = BENCH.parent / ".venv" / "bin" / "rekal"
     if local.is_file():
@@ -311,12 +302,10 @@ def hook_settings() -> dict:
     }
 
 
-def mcp_config() -> str:
-    """Inline --mcp-config JSON exposing rekal's tools; the server reads
-    REKAL_DB_PATH from the inherited env. Paired with --strict-mcp-config so
-    the run sees exactly this server, not the user's global MCP servers."""
-    rekal = rekal_bin()
-    return json.dumps({"mcpServers": {"rekal": {"command": rekal, "args": ["mcp"]}}})
+def with_rekal_on_path(env: dict[str, str]) -> dict[str, str]:
+    """PATH prepend so the bare `rekal` an agent runs resolves to the same
+    binary the hook runs, and Bash(rekal ...) rules match the command name."""
+    return env | {"PATH": f"{Path(rekal_bin()).parent}:{env['PATH']}"}
 
 
 def write_warm_config() -> str:
@@ -392,7 +381,7 @@ class RunResult:
 
     @property
     def rekal_calls(self) -> int:
-        return sum(c for n, c in self.tool_calls.items() if n.startswith("mcp__rekal__"))
+        return self.tool_calls.get(REKAL_CALL, 0)
 
 
 def weighted_tokens(inp: int, out: int, cache_creation: int, cache_read: int) -> float:
@@ -421,17 +410,15 @@ def build_cmd(
     warm arms are INJECTION-ONLY: same zero-MCP shape and the SAME tool
     allowlist as cold, plus the recall hook (--settings hooks.json) and the
     env it reads (REKAL_DB_PATH, REKAL_PROJECT, REKAL_READONLY=1). The only
-    delta vs cold is the hook payload — a rekal tool call is structurally
-    impossible, so overhead decomposes cleanly.
+    delta vs cold is the hook payload — the rekal CLI is not on the
+    allowlist, so overhead decomposes cleanly.
 
     REKAL_PROJECT must match what `learn` stored (memories carry
     project={repo}); without it recall searches project=None and the strict
     project filter drops every hit — the bug that silenced every previous
     warm-seed run.
 
-    `learn` (store=True) mounts the full MCP server to write the seed DB.
-    The opt-in warm-tool arm mounts the READONLY server alongside the hook to
-    price model-initiated recall against injection.
+    `learn` (store=True) allows the rekal CLI to write the seed DB.
 
     `--bare` is deliberately NOT used: it disables subscription auth, so a
     headless run under it always comes back "Not logged in". Isolation to a
@@ -453,8 +440,8 @@ def build_cmd(
         "--strict-mcp-config",
         *(["--model", model] if model else []),
     ]
-    # ENABLE_TOOL_SEARCH=false loads MCP tool schemas eagerly where a server
-    # is mounted (learn, warm-tool). Set for every arm so env is uniform.
+    # ENABLE_TOOL_SEARCH=false is kept so every arm's env matches the runs
+    # recorded before rekal dropped its MCP server.
     env = environ | {"CLAUDE_CONFIG_DIR": str(WARM_CFG), "ENABLE_TOOL_SEARCH": "false"}
     if arm == Arm.COLD:
         return [*argv, "--allowedTools", COLD_TOOLS], env
@@ -462,25 +449,32 @@ def build_cmd(
     warm_env = env | {"REKAL_DB_PATH": str(db), "REKAL_PROJECT": repo}
     argv += ["--settings", str(WARM_CFG / "hooks.json")]
     if store:
-        # learn: full server, write tools allowed.
-        argv += ["--mcp-config", mcp_config(), "--allowedTools", LEARN_TOOLS]
-        return argv, warm_env
+        # learn: the rekal CLI, writes allowed.
+        argv += ["--allowedTools", LEARN_TOOLS]
+        return argv, with_rekal_on_path(warm_env)
     warm_env |= {"REKAL_READONLY": "1"}
-    if arm == Arm.WARM_TOOL:
-        # Comparison arm: readonly server mounted, recall tool pre-approved.
-        argv += ["--mcp-config", mcp_config(), "--allowedTools", COLD_TOOLS + "," + RECALL_TOOLS]
-        return argv, warm_env
     if arm == Arm.WARM_CLI:
-        # Comparison arm: zero MCP like the measured arms, plus the shell
-        # escalation channel the injected header advertises. PATH prepend
-        # makes the bare `rekal` the header names resolve to the same binary
-        # the hook runs, so Bash(rekal:*) matches the command name.
-        warm_env |= {"PATH": f"{Path(rekal_bin()).parent}:{warm_env['PATH']}"}
+        # Comparison arm: the measured shape plus the shell escalation channel
+        # the injected header advertises.
         argv += ["--allowedTools", COLD_TOOLS + ",Bash(rekal:*)"]
-        return argv, warm_env
+        return argv, with_rekal_on_path(warm_env)
     # Measured injection-only arms: zero MCP, cold's exact tool surface.
     argv += ["--allowedTools", COLD_TOOLS]
     return argv, warm_env
+
+
+# Bash calls that run the rekal CLI, counted apart from exploration Bash.
+# It keeps the "Bash" prefix so explore_reads still prices it as a shell call.
+REKAL_CALL = "Bash(rekal)"
+
+
+def tool_name(block: dict) -> str:
+    """A tool_use block's name for counting; a Bash call running rekal is REKAL_CALL."""
+    name = block.get("name", "?")
+    command = str(block.get("input", {}).get("command", ""))
+    if name == "Bash" and command.split(maxsplit=1)[:1] == ["rekal"]:
+        return REKAL_CALL
+    return name
 
 
 def _tool_detail(block: dict) -> str:
@@ -507,7 +501,7 @@ def _tokens(n: float) -> str:
 
 def _tool_bucket(name: str) -> str:
     """Collapse a tool name to a display bucket; rekal calls become 'memory'."""
-    if name.startswith("mcp__rekal__"):
+    if name == REKAL_CALL:
         return "memory"
     if name.startswith("Bash"):
         return "bash"
@@ -530,8 +524,8 @@ def _pulse(name: str, detail: str, root: Path) -> str:
     """Format one live tool-call line: repo-relative path, memory calls flagged
     with '*' so rekal recall/store stands out from plain '-' exploration."""
     detail = detail.replace(f"{root}/", "").replace("\n", " ")
-    if name.startswith("mcp__rekal__"):
-        mark, label = "*", name.removeprefix("mcp__rekal__")
+    if name == REKAL_CALL:
+        mark, label = "*", "rekal"
     else:
         mark, label = "-", _tool_bucket(name)
     return f"    {mark} {label} {detail}".rstrip()[:88]
@@ -632,7 +626,7 @@ def run_claude_once(
             case "assistant":
                 for b in ev.get("message", {}).get("content", []):
                     if b.get("type") == "tool_use":
-                        name = b.get("name", "?")
+                        name = tool_name(b)
                         rr.tool_calls[name] = rr.tool_calls.get(name, 0) + 1
                         if live:
                             print(_pulse(name, _tool_detail(b), cwd), flush=True)
@@ -677,7 +671,7 @@ def one_run(
     # In an injection-only arm any rekal tool_use means the run was not wired
     # the way this file believes — the exact silent failure that invalidated
     # run #1. Flag it; aggregate excludes and reports flagged rows.
-    if arm != Arm.WARM_TOOL and rr.rekal_calls > 0:
+    if arm != Arm.WARM_CLI and rr.rekal_calls > 0:
         rr.contaminated = True
     line = (
         f"      = ${rr.cost_usd:.2f} | wtok {_tokens(rr.weighted_tokens)} "
@@ -686,8 +680,7 @@ def one_run(
     )
     print(line)
     if rr.contaminated:
-        rekal_used = {n: c for n, c in rr.tool_calls.items() if n.startswith("mcp__rekal__")}
-        print(f"      ! CONTAMINATED: rekal tool calls in measured arm: {rekal_used}")
+        print(f"      ! CONTAMINATED: {rr.rekal_calls} rekal calls in measured arm")
     return rr
 
 
@@ -707,7 +700,7 @@ def rollup(pair: str, role: str, by_arm: dict[str, list[RunResult]]) -> None:
     cold_cost = med(Arm.COLD, "cost_usd")
     cold_reads = med(Arm.COLD, "reads")
     print(f"  +- {pair}/{role} -- medians over runs --")
-    for arm in Arm:  # fixed cold -> warm-empty -> warm-seed (-> warm-tool) order
+    for arm in Arm:  # fixed cold -> warm-empty -> warm-seed (-> warm-cli) order
         cost = med(arm, "cost_usd")
         if cost is None:
             continue
@@ -806,7 +799,7 @@ def load_jsonl(path: Path) -> list[dict]:
 
 def arms_need_seed(arm_list: list[str]) -> bool:
     """Whether any requested arm reads the frozen seed DB."""
-    return bool({Arm.WARM_SEED, Arm.WARM_TOOL, Arm.WARM_CLI} & set(arm_list))
+    return bool({Arm.WARM_SEED, Arm.WARM_CLI} & set(arm_list))
 
 
 def same_tier(row: dict, model: str) -> bool:
@@ -914,7 +907,7 @@ def run(
 # --------------------------------------------------------------------------- #
 # learn — build + freeze the seed DB
 # --------------------------------------------------------------------------- #
-def learn_prompt(repo: str, q: dict) -> str:
+def learn_prompt(q: dict) -> str:
     """The seed question plus the knowledge-base contract.
 
     Loose facts failed: recall surfaced fragments, the model saw an incomplete
@@ -928,8 +921,10 @@ def learn_prompt(repo: str, q: dict) -> str:
         q["seed"] + "\n\n---\n"
         "You are also building a knowledge base so a FUTURE session can answer "
         "any question about this subsystem with near-zero file reads. After you "
-        f'have explored and answered, store memories with memory_store (project="{repo}").\n\n'
-        "STORE EXACTLY ONE SUBSYSTEM BRIEF (one memory_store call), 350-500 words:\n"
+        "have explored and answered, store memories with the `rekal store` shell "
+        "command (it scopes them to this project for you). Pipe each memory on "
+        "stdin: rekal store --tag <tag> --tag <tag> <<'EOF' ... EOF\n\n"
+        "STORE EXACTLY ONE SUBSYSTEM BRIEF (one rekal store call), 350-500 words:\n"
         f'- First line: "{pair} brief — <one-line summary>. keywords: <8-12 search '
         'terms: key symbols, filenames, feature words a question might use>".\n'
         "- Then the mechanism narrative: the full lifecycle of this subsystem end "
@@ -944,13 +939,13 @@ def learn_prompt(repo: str, q: dict) -> str:
         "changed semantics). These are the facts a future agent will get wrong "
         'if it trusts its training data. If none found, write "Deviations: none '
         'found" — but look hard first.\n'
-        f'- Tags: ["{pair}", "brief"].\n\n'
-        "THEN STORE 2-4 GOTCHAS (one memory_store call each), one sentence apiece:\n"
+        f"- Tags: --tag {pair} --tag brief.\n\n"
+        "THEN STORE 2-4 GOTCHAS (one rekal store call each), one sentence apiece:\n"
         "- Each is a single surprising, non-obvious fact a future agent would "
         "otherwise re-derive or get wrong, with its inline anchor.\n"
         "- Put the searchable terms FIRST (symbol names, feature keywords), then "
         "the fact.\n"
-        f'- Tags: ["{pair}", "gotcha", "<key-symbol>"].\n\n'
+        f"- Tags: --tag {pair} --tag gotcha --tag <key-symbol>.\n\n"
         "Rules: state facts so a fresh agent can act WITHOUT re-verifying — exact "
         "names, exact call order, exact anchors. Do not store your answer as "
         "prose Q&A. Do not store facts obvious from public documentation unless "
@@ -997,7 +992,7 @@ def learn(repo: str) -> None:
     for q in qs:
         # warm-seed shape targets this repo's seed DB; store=True exposes the
         # write tool (measured runs don't get it) and the prompt turns it on.
-        argv, env = build_cmd(Arm.WARM_SEED, repo, learn_prompt(repo, q), store=True)
+        argv, env = build_cmd(Arm.WARM_SEED, repo, learn_prompt(q), store=True)
         before = mem_count(seed)
         print(f"\nlearning {q['pair']} ...", flush=True)
         rr = RunResult(
@@ -1009,7 +1004,7 @@ def learn(repo: str) -> None:
         stored = mem_count(seed) - before
         print(f"learned: {q['pair']:<22} (+{stored} memories)")
         if stored == 0:
-            print("  WARNING: nothing stored -- agent answered without memory_store")
+            print("  WARNING: nothing stored -- agent answered without rekal store")
     seed.chmod(0o444)  # freeze so measured runs can't mutate it
     # Verify readback under measured conditions: the frozen file itself must
     # open. A frozen-but-unopenable seed silently zeroed out a whole run once.

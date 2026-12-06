@@ -72,8 +72,9 @@ decomposes into cost vs benefit (tokens):
 All three share ONE authenticated config dir and the same hookless
 `settings.json`, so the *only* difference between arms is rekal itself.
 `cold` adds nothing (`--strict-mcp-config`, no MCP, no hooks); the warm
-arms layer on the rekal MCP server (readonly: `REKAL_READONLY=1`, so no
-store tool exists to waste turns on) + the UserPromptSubmit recall hook.
+arms layer on the UserPromptSubmit recall hook, read-only
+(`REKAL_READONLY=1`, so the hook never nudges the agent to store), with
+cold's exact tool allowlist.
 `--bare` is not used because it disables auth. Details in DESIGN.md.
 
 ## Questions
@@ -152,7 +153,7 @@ poison the medians.
 ## What `learn` reports
 
 Per seed question it prints `learned: <pair> (+N memories)`. `N > 0` means
-the agent actually called `memory_store`, so the warm arm now has something
+the agent actually ran `rekal store`, so the warm arm now has something
 to recall. `+0` with a WARNING means it answered without storing (the seed
 DB stays empty and `warm-seed` would just equal `warm-empty`). The final
 line reports the frozen total; `run` refuses `warm-seed` if the seed DB is

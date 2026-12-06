@@ -82,19 +82,19 @@ This yields two measurements from one design:
 
 ## Arms — injection-only measurement
 
-Measured warm arms mount ZERO MCP servers. Recall arrives exclusively via
-the UserPromptSubmit hook, which injects query-matched memories directly
-into the prompt at zero turn cost. The warm tool surface is byte-identical
-to cold, so a rekal tool call is structurally impossible in a measured run
-(any such call marks the row `contaminated` and aggregate excludes it).
+Measured warm arms get cold's exact tool allowlist. Recall arrives
+exclusively via the UserPromptSubmit hook, which injects query-matched
+memories directly into the prompt at zero turn cost. The rekal CLI is not
+on the allowlist, so a measured run never recalls on its own (any `rekal`
+Bash call marks the row `contaminated` and aggregate excludes it).
 
 | arm        | rekal                          | DB            | purpose                                |
 |------------|--------------------------------|---------------|----------------------------------------|
 | cold       | none                           | none          | true baseline: agent with NO rekal     |
-| warm-empty | recall hook only, zero MCP     | missing file  | isolates FIXED overhead (hook payload) |
-| warm-seed  | recall hook only, zero MCP     | frozen seed   | recall benefit                         |
-| warm-tool  | readonly MCP + recall hook     | frozen seed   | OPT-IN comparison: price of tool recall vs injection |
-| learn      | full MCP, store on             | empty->seed   | build the frozen seed DB once (cost recorded as ingest, not an arm) |
+| warm-empty | recall hook only               | missing file  | isolates FIXED overhead (hook payload) |
+| warm-seed  | recall hook only               | frozen seed   | recall benefit                         |
+| warm-cli   | recall hook + `Bash(rekal:*)`  | frozen seed   | OPT-IN comparison: price of agent-run recall vs injection |
+| learn      | rekal CLI, store on            | empty->seed   | build the frozen seed DB once (cost recorded as ingest, not an arm) |
 
 Decomposition (dollars — the honest axis):
 
@@ -161,7 +161,7 @@ Notes:
   cold - warm-seed explore medians: the direct signal that memory
   replaced exploration instead of stacking on top of it.
 - turns to answer; tool-call breakdown.
-- **contamination flag**: any `mcp__rekal__*` tool_use in a measured arm.
+- **contamination flag**: any Bash call running `rekal` in a measured arm.
 - **answer quality parity**: graded 0-2 by a source-verifying judge with a
   strict lowest-applicable rubric (tie-break toward the lower score). A
   cheap wrong answer is NOT a win; `aggregate` refuses ungraded data by
@@ -196,7 +196,7 @@ Notes:
    dependency-injection --roles seed --n 1`. Gate: zero rekal calls in
    measured arms, judge parses, warm answer cites injected anchors.
 3. **Rung 2** pilot (~$40-55): 3 pairs x 3 runs, full pipeline
-   (+ optional warm-tool slice). GO/NO-GO: cost delta sign consistent
+   (+ optional warm-cli slice). GO/NO-GO: cost delta sign consistent
    across pairs, quality parity.
 4. **Rung 3** full (~$120-140/repo): `pipeline fastapi`, then the rest.
 
