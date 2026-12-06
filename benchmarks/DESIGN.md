@@ -34,7 +34,9 @@ costs, and day-to-day work lives in Tier 1.
   recall surface the *right subsystem* for each question? A hit is when a
   returned memory carries the question's own pair tag (`learn` tags every
   memory with its pair name). Reported as hit@1 and MRR, with a PASS/FAIL
-  floor so it gates like a test. This is offline, deterministic, and needs
+  floor so it gates like a test, plus `injected`: whether a right-subsystem
+  memory is inside the budget-cut block the hook actually injects, not just
+  among the ten recalled. This is offline, deterministic, and needs
   no auth — it catches the failure mode that silently poisons every warm
   run (recall returning nothing / the wrong subsystem) before a cent is
   spent. It does NOT prove a live agent gets cheaper; it proves memory

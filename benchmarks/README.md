@@ -94,7 +94,7 @@ store tool exists to waste turns on) + the UserPromptSubmit recall hook.
 | `setup`             | -    | clone all pinned repos, make dirs, write config/warm        |
 | `learn REPO`        | $    | fresh seed DB -> answer seed Qs store-on -> freeze read-only  |
 | `probe REPO`        | $0   | how many memories recall returns per question (raw count)   |
-| `eval REPO`         | $0   | score right-subsystem recall: hit@1 / MRR / blind, PASS/FAIL |
+| `eval REPO`         | $0   | right-subsystem recall: hit@1 / MRR / blind / injected, PASS/FAIL |
 | `smoke REPO`        | $    | tiny paid slice: 1 pair, seed role, cold vs warm-seed, N=1  |
 | `run REPO`          | $$$  | run every question x arm x N, append `results/REPO.jsonl`   |
 | `judge REPO`        | $$   | grade each answer 0-2 vs source -> `results/REPO.judged.jsonl` |
@@ -106,7 +106,11 @@ store tool exists to waste turns on) + the UserPromptSubmit recall hook.
 seed and scores a hit when a returned memory carries the question's own pair
 tag (`learn` tags every memory with its pair). It prints per-question rank /
 hit@1 / MRR plus pooled numbers, and exits nonzero when mean hit@1 drops
-below `--min-hit1` (default 0.5) — a $0 retrieval-regression guard.
+below `--min-hit1` (default 0.5) — a $0 retrieval-regression guard. The
+`inj` column (pooled as `injected=X/Y`) is 1 when a right-subsystem memory
+survives the recall budget into the block the hook actually injects
+(`recall --format text`); a hit ranked below the cut scores rank credit but
+`inj` 0. It does not affect PASS/FAIL.
 
 `smoke REPO` is the cheapest paid check: it builds the seed if missing, then
 runs the smallest slice that still exercises run -> judge -> aggregate end to

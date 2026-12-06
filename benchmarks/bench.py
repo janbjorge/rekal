@@ -1398,13 +1398,8 @@ def aggregate(
         raise typer.Exit(code=1)
 
 
-def recall_json(seed: Path, repo: str, query: str) -> tuple[list[dict], int]:
-    """Recall one query against the frozen seed as parsed JSON, offline ($0).
-
-    Returns (memories, payload_bytes). Non-JSON or non-list stdout (a crashed
-    recall) degrades to [] so a broken recall reads as 'blind', never as an
-    error — the shared plumbing behind both `probe` and `eval`.
-    """
+def recall_stdout(seed: Path, repo: str, query: str, fmt: str) -> str:
+    """Stdout of `rekal recall` for one query against the frozen seed, offline ($0)."""
     proc = subprocess.run(
         [
             rekal_bin(),
@@ -1416,19 +1411,30 @@ def recall_json(seed: Path, repo: str, query: str) -> tuple[list[dict], int]:
             "--query",
             query,
             "--format",
-            "json",
+            fmt,
         ],
         capture_output=True,
         text=True,
         check=False,
     )
+    return proc.stdout
+
+
+def recall_json(seed: Path, repo: str, query: str) -> tuple[list[dict], int]:
+    """Recall one query against the frozen seed as parsed JSON, offline ($0).
+
+    Returns (memories, payload_bytes). Non-JSON or non-list stdout (a crashed
+    recall) degrades to [] so a broken recall reads as 'blind', never as an
+    error — the shared plumbing behind both `probe` and `eval`.
+    """
+    stdout = recall_stdout(seed, repo, query, "json")
     try:
-        memories = json.loads(proc.stdout)
+        memories = json.loads(stdout)
     except json.JSONDecodeError:
         memories = []
     if not isinstance(memories, list):
         memories = []
-    return memories, len(proc.stdout)
+    return memories, len(stdout)
 
 
 def rank_of_pair(memories: list[dict], pair: str) -> int:
@@ -1439,6 +1445,20 @@ def rank_of_pair(memories: list[dict], pair: str) -> int:
     question's own pair tag. This is the offline correctness signal."""
     for i, m in enumerate(memories, start=1):
         if pair in (m.get("tags") or []):
+            return i
+    return 0
+
+
+def injected_rank(memories: list[dict], rendered: str, pair: str) -> int:
+    """1-based rank of the first `pair`-tagged memory the hook would inject, else 0.
+
+    `rendered` is `rekal recall --format text` for the same query: the exact
+    block the hook injects, cut at the recall budget. A memory counts as
+    injected when its full content appears verbatim in that block, so a
+    right-subsystem memory recalled below the budget cut scores 0."""
+    for i, m in enumerate(memories, start=1):
+        content = m.get("content") or ""
+        if pair in (m.get("tags") or []) and content and content in rendered:
             return i
     return 0
 
@@ -1487,8 +1507,10 @@ def retrieval_eval(
     - hit@1: 1 when the TOP result is the right subsystem
     - mrr: reciprocal of that rank (0 when no hit)
     - top: relevance of the top result
+    - inj: 1 when a right-subsystem memory is inside the block the hook would
+      actually inject (`recall --format text`, cut at the recall budget)
 
-    Then prints pooled hit@1 / MRR / blind and a PASS/FAIL against --min-hit1,
+    Then prints pooled hit@1 / MRR / blind / injected and a PASS/FAIL against --min-hit1,
     exiting nonzero on FAIL so CI can catch a retrieval regression for $0.
     """
     seed = seed_db(repo)
@@ -1497,9 +1519,10 @@ def retrieval_eval(
         sys.exit(f"seed DB {state} -- run `learn {repo}` first")
     qs = load_questions(repo)
     print(f"\n{repo}: eval {seed.name} ({count} memories)\n")
-    print(f"  {'pair':<22} {'role':<8} {'rank':>4} {'hit@1':>6} {'mrr':>5} {'top':>6}")
+    print(f"  {'pair':<22} {'role':<8} {'rank':>4} {'hit@1':>6} {'mrr':>5} {'top':>6} {'inj':>3}")
     hits: list[int] = []
     rrs: list[float] = []
+    injected = 0
     blind = 0
     for q in qs:
         for role in Role:
@@ -1507,20 +1530,25 @@ def retrieval_eval(
             rank = rank_of_pair(memories, q["pair"])
             hit1 = 1 if rank == 1 else 0
             rr = 1.0 / rank if rank else 0.0
+            rendered = recall_stdout(seed, repo, q[role], "text")
+            inj = 1 if injected_rank(memories, rendered, q["pair"]) else 0
+            injected += inj
             blind += not memories
             hits.append(hit1)
             rrs.append(rr)
             top = memories[0].get("relevance") if memories else None
             top_s = f"{top:.3f}" if isinstance(top, (int, float)) else "-"
             rank_s = str(rank) if rank else "-"
-            print(f"  {q['pair']:<22} {role:<8} {rank_s:>4} {hit1:>6} {rr:>5.2f} {top_s:>6}")
+            print(
+                f"  {q['pair']:<22} {role:<8} {rank_s:>4} {hit1:>6} {rr:>5.2f} {top_s:>6} {inj:>3}"
+            )
     mean_hit1 = statistics.mean(hits) if hits else 0.0
     mean_mrr = statistics.mean(rrs) if rrs else 0.0
     total = len(hits)
     verdict = "PASS" if mean_hit1 >= min_hit1 else "FAIL"
     print(
         f"\n{repo}: hit@1={mean_hit1:.2f} mrr={mean_mrr:.2f} "
-        f"blind={blind}/{total} -- {verdict} (floor {min_hit1:.2f})"
+        f"blind={blind}/{total} injected={injected}/{total} -- {verdict} (floor {min_hit1:.2f})"
     )
     if verdict == "FAIL":
         raise typer.Exit(code=1)
