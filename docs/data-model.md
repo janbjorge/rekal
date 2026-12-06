@@ -78,7 +78,7 @@ The migration copies rows first and excludes afterwards. Each legacy feature sit
 
 1. Embed the query and run the vector lookup, which scans the project's vectors with `LIMIT limit × 3`.
 2. Run `quote_fts(query)`, which drops stop words, then the FTS lookup, also filtered by project with `LIMIT limit × 3`, plus an AND lookup for rows that hold every token. Both are skipped when the query has no usable tokens.
-3. Union the candidates. The rows come from the lookups (`m.project IS ?` in SQL).
+3. Union the candidates. The rows come from the lookups (`? IS NULL OR m.project = ?` in SQL, so no project means every project).
 4. Score with `combine_scores`, drop rows below `min_relevance` (a partial FTS hit counts only its vector part toward it), sort, and take `limit`.
 
 [Scoring](scoring.md) covers the scoring internals.

@@ -69,8 +69,8 @@ return w.w_fts * fts + w.w_vec * vec + w.w_recency * recency
 
 `db.search` runs two lookups in parallel, unions the candidates, then scores every survivor in Python.
 
-1. The vector lookup scans the project's rows (`m.project IS ?`), computes `vec_distance_l2`, orders by distance, and takes `LIMIT limit × 3`. It yields `{id: distance}` plus the row.
-2. The FTS lookup runs `quote_fts(query)`, which drops stop words, then `memories_fts MATCH ?` filtered by `m.project IS ?` and ordered by `bm25(memories_fts, 1.0, 1.0, 0.0)`, again with `LIMIT limit × 3`. The project column has weight 0, so a prompt that names the project adds no keyword score. The lookup yields `{id: bm25}` plus the row. A second lookup joins the same tokens with implicit AND and yields the ids of the rows that hold every token, for the gate in step 5. Both are skipped if the query has no usable tokens.
+1. The vector lookup scans the project's rows, or every row when no project is set (`? IS NULL OR m.project = ?`), computes `vec_distance_l2`, orders by distance, and takes `LIMIT limit × 3`. It yields `{id: distance}` plus the row.
+2. The FTS lookup runs `quote_fts(query)`, which drops stop words, then `memories_fts MATCH ?` filtered by the same project clause and ordered by `bm25(memories_fts, 1.0, 1.0, 0.0)`, again with `LIMIT limit × 3`. The project column has weight 0, so a prompt that names the project adds no keyword score. The lookup yields `{id: bm25}` plus the row. A second lookup joins the same tokens with implicit AND and yields the ids of the rows that hold every token, for the gate in step 5. Both are skipped if the query has no usable tokens.
 3. The union is `candidate_ids = vec_ids ∪ fts_ids`. An empty union returns `[]` immediately.
 4. Both lookups already return full rows of the requested project, so there is no separate fetch. The project match is null-safe equality, so `None` means global only.
 5. Scoring computes the hybrid score and the recency-free relevance, drops rows below the `min_relevance` floor (see [Injection gate](#injection-gate)), and writes `mem.score` and `mem.relevance`.
@@ -155,9 +155,9 @@ An FTS hit counts toward the floor only when the row holds every query token (st
 
 ## Gotchas
 
-### The `project` filter is strict equality
+### The `project` filter narrows, it does not union
 
-`project=None` matches only global (NULL-project) memories, and `project="x"` matches only `"x"`. There is no union of global and project memories and no fallback, which keeps memories from leaking between projects.
+`project=None` searches every memory in every project. `project="x"` matches only `"x"`: global (NULL-project) memories are left out, so memories from other projects do not leak into a scoped search.
 
 ### Recency uses `created_at` only
 

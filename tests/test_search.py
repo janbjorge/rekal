@@ -34,6 +34,38 @@ async def test_search_with_project_filter(db: SqliteDatabase) -> None:
     assert all(r.project == "alpha" for r in results)
 
 
+async def test_search_without_project_covers_every_project(db: SqliteDatabase) -> None:
+    await db.store("widgets use port 8080", project="alpha")
+    await db.store("widgets use port 9090", project="beta")
+    await db.store("widgets use port 7070")
+
+    results = await db.search("widgets port", weights=ScoringWeights())
+    assert {r.project for r in results} == {"alpha", "beta", None}
+
+
+async def test_unscoped_search_scores_like_scoped_search(db: SqliteDatabase) -> None:
+    # Vector, FTS, and all-tokens lookups each feed the score, so a lookup that
+    # drops other projects when unscoped changes the score even if another
+    # lookup still returns the row.
+    await db.store("widgets use port 8080", project="alpha")
+    await db.store("widgets use port 9090", project="beta")
+
+    unscoped = {r.id: r for r in await db.search("widgets port", weights=ScoringWeights())}
+    for project in ("alpha", "beta"):
+        [scoped] = await db.search("widgets port", project=project, weights=ScoringWeights())
+        assert unscoped[scoped.id].score == pytest.approx(scoped.score)
+        assert unscoped[scoped.id].relevance == pytest.approx(scoped.relevance)
+
+
+async def test_unscoped_vector_only_search_covers_every_project(db: SqliteDatabase) -> None:
+    # No query token appears in any memory, so only the vector lookup returns rows.
+    await db.store("widgets use port 8080", project="alpha")
+    await db.store("widgets use port 9090", project="beta")
+
+    results = await db.search("qqzzxx", weights=ScoringWeights())
+    assert {r.project for r in results} == {"alpha", "beta"}
+
+
 async def test_search_limit(db: SqliteDatabase) -> None:
     for i in range(20):
         await db.store(f"Memory number {i} about testing")

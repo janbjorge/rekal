@@ -395,6 +395,7 @@ class SqliteDatabase:
         """
         embedding = self.embed(query)
 
+        # No project searches every project.
         # shortcut: full scan of the project's vectors (~10 ms at 3k rows); move
         # project into a vec0 partition key if the DB grows past ~30k memories.
         vec_rows: dict[str, tuple[MemoryResult, float]] = {}
@@ -403,11 +404,11 @@ class SqliteDatabase:
             SELECT m.*, vec_distance_l2(v.embedding, ?) AS distance
             FROM memories m
             JOIN memory_vec v ON v.id = m.id
-            WHERE m.project IS ?
+            WHERE (? IS NULL OR m.project = ?)
             ORDER BY distance
             LIMIT ?
             """,
-            (embedding, project, limit * 3),
+            (embedding, project, project, limit * 3),
         ) as cursor:
             async for row in cursor:
                 vec_rows[row["id"]] = (row_to_memory(row), row["distance"])
@@ -423,11 +424,11 @@ class SqliteDatabase:
                 SELECT m.*, bm25(memories_fts, 1.0, 1.0, 0.0) AS fts_rank
                 FROM memories_fts
                 JOIN memories m ON m.rowid = memories_fts.rowid
-                WHERE memories_fts MATCH ? AND m.project IS ?
+                WHERE memories_fts MATCH ? AND (? IS NULL OR m.project = ?)
                 ORDER BY fts_rank
                 LIMIT ?
                 """,
-                (quote_fts(query), project, limit * 3),
+                (quote_fts(query), project, project, limit * 3),
             ) as cursor:
                 async for row in cursor:
                     fts_rows[row["id"]] = (row_to_memory(row), row["fts_rank"])
@@ -437,9 +438,9 @@ class SqliteDatabase:
                 SELECT m.id
                 FROM memories_fts
                 JOIN memories m ON m.rowid = memories_fts.rowid
-                WHERE memories_fts MATCH ? AND m.project IS ?
+                WHERE memories_fts MATCH ? AND (? IS NULL OR m.project = ?)
                 """,
-                (" ".join(tokens), project),
+                (" ".join(tokens), project, project),
             ) as cursor:
                 async for row in cursor:
                     full_match_ids.add(row["id"])

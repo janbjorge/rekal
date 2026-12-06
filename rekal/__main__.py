@@ -396,7 +396,8 @@ def export(ctx: typer.Context) -> None:
 def recall(
     ctx: typer.Context,
     project: Annotated[
-        str | None, typer.Option(help="Scope to this project (default: $REKAL_PROJECT)")
+        str | None,
+        typer.Option(help="Scope to this project (default: $REKAL_PROJECT; unset: all projects)"),
     ] = None,
     query: Annotated[
         str | None, typer.Option(help="Hybrid-search query. Omit for recency-ordered recall.")
