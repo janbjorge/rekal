@@ -31,7 +31,8 @@ SESSION_START_DIRECTIVE = (
     "durable facts as they emerge via memory_store (pass replaces=<old_id> to "
     "update an existing memory); for code facts embed file:line anchors. "
     "Relevant memories are injected automatically on each prompt; recall more "
-    "with memory_build_context only when that block is missing."
+    "with memory_build_context when that block is missing or does not cover "
+    "what you need."
 )
 SESSION_START_DIRECTIVE_READONLY = (
     "rekal memory is read-only this session. Relevant prior knowledge, if "

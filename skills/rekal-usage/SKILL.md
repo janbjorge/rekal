@@ -24,8 +24,8 @@ Admin operations (health report, export, bulk prune) live in the CLI:
 ## Recall is automatic
 
 Relevant memories are injected automatically under '## rekal memory' on each
-prompt. Call `memory_build_context` only when that block is missing and you
-need prior knowledge, or for a different angle mid-task.
+prompt. Call `memory_build_context` when that block is missing or does not
+cover what you need, or for a different angle mid-task.
 
 ## Recalling
 

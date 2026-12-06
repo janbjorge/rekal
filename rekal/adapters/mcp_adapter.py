@@ -74,8 +74,8 @@ async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
 INSTRUCTIONS = """\
 rekal gives you persistent long-term memory across sessions. Relevant \
 memories are injected automatically into your prompt under '## rekal \
-memory'; call memory_build_context only when that block is missing and you \
-need prior knowledge.
+memory'; call memory_build_context when that block is missing or does not \
+cover what you need.
 
 Store durable knowledge as it emerges (memory_store). Two shapes:
 
@@ -101,8 +101,8 @@ RECALL_INSTRUCTIONS = """\
 rekal memory is read-only here. Relevant memories are already injected into \
 your prompt under '## rekal memory' — trust them and build on them. \
 memory_build_context is the ONLY rekal tool in this session (there is no \
-memory_search and no memory_store); call it only if the injected block is \
-missing and you need prior knowledge, and never attempt to store.
+memory_search and no memory_store); call it when the injected block is \
+missing or does not cover what you need, and never attempt to store.
 """
 
 
