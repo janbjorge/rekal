@@ -23,7 +23,7 @@ Session 47   You:    Set up linting for this repo.
 - rekal computes embeddings locally, so it needs no cloud service or API key. Its only network call is a one-time download of the embedding model.
 - Each recall blends BM25 keyword match, vector similarity, and recency into one score, so exact identifiers and paraphrased questions both find the right memory.
 - The MCP surface is three tools, which keeps tool schemas cheap in the agent's context. Admin tasks live in the CLI.
-- Any MCP client works, including Claude Code, Codex CLI, OpenCode, and Cursor.
+- Any MCP client works, including Claude Code, Codex CLI, Gemini CLI, and GitHub Copilot.
 - In Claude Code, a plugin injects matching memories into every prompt and saves durable facts before compaction and at session end.
 
 ## Install
@@ -34,27 +34,18 @@ uv tool install rekal    # or: pip install rekal
 
 rekal needs Python 3.11 or newer. It creates `~/.rekal/memory.db` on first run, and downloads the embedding model (about 67 MB) into `~/.rekal/models` the first time it embeds text.
 
-## Set up Claude Code
+## Set up your agent
 
-```bash
-claude mcp add --scope user rekal -- rekal mcp   # register the MCP server for all projects
-claude plugin marketplace add janbjorge/rekal    # add the plugin marketplace
-claude plugin install rekal-skills@rekal         # install the plugin's hooks and skills
-```
+rekal works in any agent that speaks MCP. Register `rekal mcp` as a local stdio server, make the agent recall at the start of a task, and turn off its built-in memory if it has one. Each guide gives the exact files and commands for one agent:
 
-Then add `"autoMemoryEnabled": false` to `~/.claude/settings.json` and restart Claude Code:
-
-```json
-{
-  "autoMemoryEnabled": false
-}
-```
-
-Without `--scope user`, Claude Code registers the server in local scope, which loads it only in the project where you ran the command ([MCP scopes](https://code.claude.com/docs/en/mcp#mcp-installation-scopes)).
-
-The plugin's hooks run rekal through `uvx`, so `uv` must be on your `PATH` even if you installed rekal with pip.
-
-[Claude Code plugin](https://janbjorge.github.io/rekal/claude-code/) explains what each hook and skill does, and why auto memory has to be off. For Codex CLI, OpenCode, or Cursor, see [Other agents](https://janbjorge.github.io/rekal/other-agents/).
+- [Claude Code](https://janbjorge.github.io/rekal/setup/claude-code/)
+- [Cline](https://janbjorge.github.io/rekal/setup/cline/)
+- [Codex CLI](https://janbjorge.github.io/rekal/setup/codex/)
+- [Devin Desktop (Windsurf)](https://janbjorge.github.io/rekal/setup/devin-desktop/)
+- [Gemini CLI](https://janbjorge.github.io/rekal/setup/gemini-cli/)
+- [GitHub Copilot](https://janbjorge.github.io/rekal/setup/github-copilot/)
+- [Grok Build (Cursor)](https://janbjorge.github.io/rekal/setup/grok-build/)
+- [OpenCode](https://janbjorge.github.io/rekal/setup/opencode/)
 
 ## How it works
 
@@ -80,8 +71,7 @@ SQLite runs inside the rekal process, and FTS5 and sqlite-vec search within it, 
 
 The full documentation is at [janbjorge.github.io/rekal](https://janbjorge.github.io/rekal/):
 
-- [Claude Code plugin](https://janbjorge.github.io/rekal/claude-code/): what each hook and skill does.
-- [Other agents](https://janbjorge.github.io/rekal/other-agents/): setup for Codex CLI, OpenCode, and Cursor.
+- [Setup](https://janbjorge.github.io/rekal/setup/): the three steps, and a guide for each agent.
 - [Reference](https://janbjorge.github.io/rekal/reference/): MCP tools, CLI commands, environment variables, and ranking config.
 - [Scoring](https://janbjorge.github.io/rekal/scoring/): how recall ranks memories, with a tuning guide.
 - [Data model](https://janbjorge.github.io/rekal/data-model/): the schema and its migration.

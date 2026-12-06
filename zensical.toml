@@ -6,8 +6,17 @@ repo_url = "https://github.com/janbjorge/rekal"
 repo_name = "janbjorge/rekal"
 nav = [
   { "Get started" = "index.md" },
-  { "Claude Code plugin" = "claude-code.md" },
-  { "Other agents" = "other-agents.md" },
+  { "Setup" = [
+    "setup/index.md",
+    { "Claude Code" = "setup/claude-code.md" },
+    { "Cline" = "setup/cline.md" },
+    { "Codex CLI" = "setup/codex.md" },
+    { "Devin Desktop (Windsurf)" = "setup/devin-desktop.md" },
+    { "Gemini CLI" = "setup/gemini-cli.md" },
+    { "GitHub Copilot" = "setup/github-copilot.md" },
+    { "Grok Build (Cursor)" = "setup/grok-build.md" },
+    { "OpenCode" = "setup/opencode.md" },
+  ] },
   { "Reference" = "reference.md" },
   { "Scoring" = "scoring.md" },
   { "Data model" = "data-model.md" },
@@ -19,6 +28,7 @@ extra_css = ["stylesheets/extra.css"]
 features = [
   "content.code.copy",
   "navigation.footer",
+  "navigation.indexes",
   "navigation.instant",
   "navigation.top",
   "search.highlight",

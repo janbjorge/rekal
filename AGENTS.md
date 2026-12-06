@@ -33,7 +33,7 @@ Required evidence before any re-add:
 
 ### Claude Code plugin
 
-The repo root is also the Claude Code plugin: `.claude-plugin/`, `hooks/hooks.json`, and `skills/*/SKILL.md`. `hooks/hooks.json` maps each event to a `rekal hook <event>` subcommand in `rekal/__main__.py`; `PreCompact` is an agent hook with its prompt inline. `docs/claude-code.md` describes each hook and skill.
+The repo root is also the Claude Code plugin: `.claude-plugin/`, `hooks/hooks.json`, and `skills/*/SKILL.md`. `hooks/hooks.json` maps each event to a `rekal hook <event>` subcommand in `rekal/__main__.py`; `PreCompact` is an agent hook with its prompt inline. `docs/setup/claude-code.md` describes each hook and skill.
 
 Agent-facing text lives in three places: the hook directives in `rekal/hooks.py`, `INSTRUCTIONS` and `RECALL_INSTRUCTIONS` in `rekal/adapters/mcp_adapter.py`, and `skills/*/SKILL.md`. When you change a rule in one, `rg` the others for it.
 

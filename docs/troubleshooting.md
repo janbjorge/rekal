@@ -10,14 +10,14 @@ uv tool upgrade rekal    # or: pip install -U rekal
 
 The schema migrates in place on the next start and keeps your memories, so you never run a migration by hand.
 
-Update the Claude Code plugin as well, since its hooks run the rekal version the plugin pins. Third-party marketplaces do not auto-update by default ([auto-updates](https://code.claude.com/docs/en/discover-plugins#configure-auto-updates)), so refresh it by hand:
+Update the Claude Code plugin as well, since its hooks run the rekal version the plugin pins. Third-party marketplaces do not auto-update by default ([keep plugins updated](https://code.claude.com/docs/en/plugins/install#keep-plugins-updated)), so refresh it by hand:
 
 ```bash
 claude plugin marketplace update rekal
 claude plugin install rekal-skills@rekal
 ```
 
-If hooks or skills are still missing afterwards, Claude Code is serving a stale plugin cache. Clear it, restart Claude Code, and install the plugin again ([common issues](https://code.claude.com/docs/en/discover-plugins#common-issues)):
+If hooks or skills are still missing afterwards, run `/reload-plugins` and read the Errors tab in `/plugin` ([plugin troubleshooting](https://code.claude.com/docs/en/plugins/troubleshooting#plugin-doesnt-appear-or-its-skills-dont-show-up)). If that does not help, clear the plugin cache, restart Claude Code, and install the plugin again:
 
 ```bash
 rm -rf ~/.claude/plugins/cache
@@ -35,7 +35,7 @@ Memories arrive with your first prompt, not at session start, and only when one 
 
 ### Memories are not stored
 
-`claude mcp list` should show `rekal`. If it does not, run the `claude mcp add` command from [Set up Claude Code](index.md#set-up-claude-code) again.
+`claude mcp list` should show `rekal`. If it does not, run the `claude mcp add` command from [Claude Code](setup/claude-code.md) again.
 
 ### Hooks or skills are missing after a plugin update
 

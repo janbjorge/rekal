@@ -23,7 +23,8 @@ jobs:
       # For LLMs: serve each page as plain Markdown too, and all pages in one file.
       - run: |
           cp docs/*.md site/
-          cat site/*.md > site/llms-full.txt
+          cp docs/setup/*.md site/setup/
+          cat site/*.md site/setup/*.md > site/llms-full.txt
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

@@ -6,9 +6,16 @@ Every page below is plain Markdown. [llms-full.txt](https://janbjorge.github.io/
 
 ## Docs
 
-- [Get started](https://janbjorge.github.io/rekal/index.md): what rekal is, install, Claude Code setup, and how it works
-- [Claude Code plugin](https://janbjorge.github.io/rekal/claude-code.md): what each hook and skill does, and why auto memory has to be off
-- [Other agents](https://janbjorge.github.io/rekal/other-agents.md): setup for Codex CLI, OpenCode, and Cursor
+- [Get started](https://janbjorge.github.io/rekal/index.md): what rekal is, install, and how it works
+- [Setup](https://janbjorge.github.io/rekal/setup/index.md): the three setup steps that apply to every agent; the pages below give the exact files and commands for one agent each
+- [Claude Code setup](https://janbjorge.github.io/rekal/setup/claude-code.md): the MCP server plus the rekal plugin, with what each hook and skill does
+- [Cline setup](https://janbjorge.github.io/rekal/setup/cline.md)
+- [Codex CLI setup](https://janbjorge.github.io/rekal/setup/codex.md)
+- [Devin Desktop (Windsurf) setup](https://janbjorge.github.io/rekal/setup/devin-desktop.md)
+- [Gemini CLI setup](https://janbjorge.github.io/rekal/setup/gemini-cli.md)
+- [GitHub Copilot setup](https://janbjorge.github.io/rekal/setup/github-copilot.md)
+- [Grok Build (Cursor) setup](https://janbjorge.github.io/rekal/setup/grok-build.md)
+- [OpenCode setup](https://janbjorge.github.io/rekal/setup/opencode.md)
 - [Reference](https://janbjorge.github.io/rekal/reference.md): MCP tools, CLI commands, environment variables, and ranking config
 - [Scoring](https://janbjorge.github.io/rekal/scoring.md): how recall ranks memories, with a tuning guide
 - [Data model](https://janbjorge.github.io/rekal/data-model.md): the SQLite schema and its migration
