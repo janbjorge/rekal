@@ -24,35 +24,24 @@ MEMORY_SUFFIXES = frozenset((".md", ".txt"))
 # hook injects zero bytes. With no MCP server, the SessionStart directive is
 # also where the agent learns the CLI and the shape of a good memory.
 SESSION_START_DIRECTIVE = (
-    "Persistent memory — durable facts, decisions, and preferences recalled "
-    "across sessions — lives ONLY in rekal, never in files: there is no "
-    "MEMORY.md and no memory section of CLAUDE.md. Treat no file as a store of "
-    "remembered facts, and a missing file as meaningless. This concerns memory "
-    "only: instructions in CLAUDE.md / AGENTS.md still apply in full. "
-    "Relevant memories are injected automatically on each prompt; run "
-    "`rekal recall --query '<topic terms>'` when that block is missing or does "
-    "not cover what you need. Store durable knowledge as it emerges with "
-    "`rekal store '<memory>'` (`--replaces <old_id>` updates an existing "
-    "memory instead of adding a near-duplicate; `--tag <tag>` categorizes; "
-    "pipe a long memory on stdin). A memory is one distilled, self-contained "
-    "fact in 1-2 sentences, or, once you have mapped a whole subsystem, ONE "
-    "350-500 word brief tagged brief: a headline with 8-12 search keywords, the "
-    "mechanism, and a closing 'Deviations:' section. Code claims carry inline "
-    "(relative/path.py:LINE symbol) anchors verified this session. Never store "
-    "secrets or transient state. `rekal --help` lists the rest."
+    "Memory lives ONLY in rekal, never in files: no MEMORY.md, no memory "
+    "section in CLAUDE.md, and a missing memory file means nothing. "
+    "CLAUDE.md / AGENTS.md instructions still apply. Matching memories are "
+    "injected on each prompt; run `rekal recall --query '<topic>'` when that "
+    "block is missing or does not cover what you need. Store durable facts as they "
+    "emerge: `rekal store '<fact>'` (`--replaces <id>` updates, `--tag <tag>`; "
+    "long or quoted text via `<<'EOF'` on stdin). One self-contained fact in "
+    "1-2 sentences, or one 350-500 word brief per mapped subsystem (tag brief: "
+    "keyword headline, mechanism, 'Deviations:'). Anchor code claims as "
+    "(path.py:LINE symbol). No secrets, no transient state."
 )
 SESSION_START_DIRECTIVE_READONLY = (
-    "rekal memory is read-only this session. Relevant prior knowledge, if "
-    "any, is injected automatically under '## rekal memory' — trust it and "
-    "build on it; read source only for gaps. Do not attempt to store "
-    "memories; `rekal store` is disabled here."
+    "rekal memory is read-only this session. Trust what is injected under "
+    "'## rekal memory'; read source only for gaps. Do not store."
 )
 PROMPT_SUBMIT_DIRECTIVE = (
-    "[rekal memory] Remembered facts live ONLY in rekal, not files (CLAUDE.md / "
-    "AGENTS.md instructions still apply). Persist durable "
-    "facts/decisions/preferences immediately via `rekal store` "
-    "(`--replaces <old_id>` updates; embed file:line anchors for code facts); "
-    "do not batch to end of session."
+    "[rekal memory] Store durable facts now with `rekal store`, not in files "
+    "(`--replaces <id>` updates; anchor code claims)."
 )
 # Readonly turns carry no per-turn directive: the injected memory block's own
 # header does the trust framing, and with store disabled there is nothing to
@@ -78,13 +67,10 @@ def directive(event: str, *, readonly: bool) -> str:
 # tearing down when the event fires. The save runs instead as a detached
 # headless `claude -p` over the transcript, driven by this prompt.
 SESSION_END_PROMPT = (
-    "A Claude Code session just ended; its transcript is at {transcript}. "
-    "Run the rekal-save procedure now before anything is lost: read the "
-    "transcript, extract durable facts, decisions, and preferences, dedupe "
-    "each via `rekal recall --query '<topic terms>'` then `rekal store '<memory>'` "
-    "(pass --replaces <old_id> when a memory on the same topic exists; never "
-    "two memories on one topic, never store secrets), and produce no other "
-    "output."
+    "A session ended; transcript: {transcript}. Run rekal-save on it: extract "
+    "durable facts, decisions and preferences; for each, `rekal recall --query "
+    "'<topic>'`, then `rekal store` (`--replaces <id>` if the topic exists). "
+    "One memory per topic, no secrets, no other output."
 )
 
 
@@ -95,14 +81,12 @@ def session_end_prompt(transcript_path: str) -> str:
 # Reasons handed to the model when a flat-file memory read/write is denied. The
 # reason (not a dead end) is what redirects the model to rekal.
 BLOCK_WRITE_REASON = (
-    "Do not write memories to a file. rekal is your memory system — "
-    "run `rekal store '<memory>'` instead (`--replaces <old_id>` to update). "
-    "Run `rekal recall --query '<topic terms>'` first to check for an existing memory."
+    "Memory lives in rekal, not files: `rekal store '<memory>'` "
+    "(`--replaces <id>` updates; check `rekal recall --query '<topic>'` first)."
 )
 REDIRECT_READ_REASON = (
-    "This file is not a memory store, and its contents (or absence) tell you "
-    "nothing about prior context. rekal holds your memory. "
-    "Run `rekal recall --query '<topic terms>'` to load it instead of reading files."
+    "Not a memory store: its contents or absence say nothing about prior "
+    "context. Use `rekal recall --query '<topic>'`."
 )
 
 

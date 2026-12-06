@@ -15,6 +15,20 @@ The plugin's hooks run rekal through `uvx`, so `uv` must be on your `PATH`. You 
 
 If you used rekal 3, remove its MCP server: `claude mcp remove rekal`.
 
+## Allow the rekal commands
+
+The agent recalls and stores by running `rekal` in the shell, so Claude Code asks for permission each time unless you allow it. Add these rules to `permissions.allow` in `~/.claude/settings.json` ([permissions](https://code.claude.com/docs/en/settings#permission-settings)):
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(rekal recall:*)", "Bash(rekal store:*)"]
+  }
+}
+```
+
+Leave `rekal delete` out so that deleting a memory still asks you first.
+
 ## Turn off auto memory
 
 Claude Code's built-in auto memory is on by default and loads its own notes into every session ([memory](https://code.claude.com/docs/en/memory#enable-or-disable-auto-memory), [context window](https://code.claude.com/docs/en/context-window)). The agent tends to favor those notes over rekal, and they are a flat file that cannot be searched, deduplicated, or ranked. Add this to `~/.claude/settings.json` and restart Claude Code:

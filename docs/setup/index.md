@@ -11,17 +11,13 @@ Paste this into the agent's instructions file:
 ```markdown
 ## Memory
 
-You have long-term memory through the `rekal` CLI. It is the only memory
-system: do not keep remembered facts in files.
+Memory lives only in the `rekal` CLI, never in files.
 
-- Before exploring the codebase, run `rekal recall --query '<your task>'`.
-  Run it again when you move to a topic the results did not cover.
-- Store durable facts, decisions, and preferences as they come up:
-  `rekal store '<one distilled, self-contained fact>' --tag <tag>`.
-  Recall first. If a memory on the topic exists, pass `--replaces <its id>`.
-  Pipe long memories on stdin: `rekal store --tag brief <<'EOF' ... EOF`.
-- Code claims carry `(relative/path.py:LINE symbol)` anchors that you
-  checked this session. Never store secrets or transient state.
+- Before exploring, run `rekal recall --query '<task>'`; again for new topics.
+- Store durable facts as they come up: `rekal store '<fact>' --tag <tag>`.
+  Recall first; if the topic exists, add `--replaces <id>`. Long or quoted
+  text goes on stdin: `rekal store <<'EOF' ... EOF`.
+- Anchor code claims as `(path.py:LINE symbol)`. No secrets.
 ```
 
 If the agent asks before it runs shell commands, allow `rekal` so that recall and store do not stop for approval.

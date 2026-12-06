@@ -27,12 +27,9 @@ if TYPE_CHECKING:
 RecallFormat = Literal["text", "json"]
 
 APP_HELP = """\
-rekal: long-term memory for coding agents, in one SQLite file.
+Long-term memory for coding agents, in one SQLite file.
 
-Recall with `rekal recall --query '<topic terms>'`; store with
-`rekal store '<fact>'` (`--replaces <id>` updates a memory in place).
-
-Exit codes: 0 ok, 1 not found, 2 bad input, 3 memory is read-only."""
+Exit codes: 0 ok, 1 not found, 2 bad input, 3 read-only."""
 
 # Distinct exit codes let an agent branch on the outcome without parsing text.
 EXIT_NOT_FOUND = 1
@@ -395,12 +392,7 @@ def export(ctx: typer.Context) -> None:
     asyncio.run(run_export(get_db_path(ctx.obj)))
 
 
-@app.command(
-    help=(
-        "Recall memories: hybrid search on --query, else the most recent. Text is "
-        "what the hook injects (with ids to pass to `store --replaces`)."
-    )
-)
+@app.command(help="Search memories with --query, else list the newest. Ids feed store --replaces.")
 def recall(
     ctx: typer.Context,
     project: Annotated[
@@ -424,19 +416,14 @@ def recall(
 
 
 @app.command(
-    help=(
-        "Store a durable memory: a distilled 1-2 sentence fact, or one 350-500 word "
-        "subsystem brief (headline with keywords, mechanism, 'Deviations:' section). "
-        "Code claims carry (relative/path.py:LINE symbol) anchors. Never store secrets."
-    )
+    help="Store one distilled fact or subsystem brief. Anchor code as (path.py:LINE symbol)."
 )
 def store(
     ctx: typer.Context,
     content: Annotated[
         str | None,
         typer.Argument(
-            help=f"The memory text, at most {MAX_MEMORY_CHARS} characters. Omit or pass - "
-            "to read it from stdin.",
+            help=f"Memory text, max {MAX_MEMORY_CHARS} chars; omit or - reads stdin.",
             show_default=False,
         ),
     ] = None,
@@ -449,7 +436,7 @@ def store(
     ] = None,
     replaces: Annotated[
         str | None,
-        typer.Option(help="Id of the memory this one supersedes; that memory is deleted"),
+        typer.Option(help="Id of the memory to supersede (it is deleted)"),
     ] = None,
     fmt: Annotated[RecallFormat, typer.Option("--format", help="Output format")] = "text",
 ) -> None:
