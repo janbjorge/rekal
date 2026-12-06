@@ -3,6 +3,8 @@ name: docs
 on:
   push:
     branches: [main]
+  # Re-deploy with a fresh run: a re-run of a failed deploy finds two github-pages artifacts.
+  workflow_dispatch:
 
 permissions:
   contents: read
