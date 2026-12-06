@@ -106,7 +106,24 @@ RECALL_ESCALATION = (
 # brief), highest-scored first. A memory that does not fit is skipped, not a
 # stop: later, smaller memories still fill the remaining budget. The top hit
 # always ships even when it alone exceeds the budget; nothing follows it then.
+# Recalled memories that were not shown follow as one-line pointers, outside
+# this budget: a fixed per-prompt cost bounded by construction at most
+# limit - 1 lines of about RECALL_POINTER_CHARS characters plus a label.
 RECALL_BUDGET_CHARS = 4800
+
+# A memory's first non-empty line is its title; pointers cut it here.
+RECALL_POINTER_CHARS = 120
+
+# Pointers make a match that did not fit discoverable, so the agent can pull
+# it through whichever recall channel its session has.
+RECALL_POINTERS_HEADER = (
+    "Also matched, not shown (titles only). Recall one with "
+    "memory_build_context(query=<its title words>):"
+)
+RECALL_POINTERS_HEADER_READONLY = (
+    "Also matched, not shown (titles only). Recall one with "
+    "`rekal recall --query '<its title words>'`:"
+)
 
 
 def memory_block(memory: MemoryResult, *, readonly: bool) -> str:
@@ -119,6 +136,16 @@ def memory_block(memory: MemoryResult, *, readonly: bool) -> str:
     as_of = f" (as of {memory.created_at[:10]})" if memory.created_at else ""
     suffix = "" if readonly else f" (id {memory.id})"
     return f"### [{label}]{as_of}{suffix}\n{memory.content}"
+
+
+def memory_pointer(memory: MemoryResult) -> str:
+    """One not-shown memory: '- [tag] <title>', the title being its first
+    non-empty line cut to RECALL_POINTER_CHARS with a trailing ellipsis."""
+    label = memory.tags[0] if memory.tags else "memory"
+    title = next((line.strip() for line in memory.content.splitlines() if line.strip()), "")
+    if len(title) > RECALL_POINTER_CHARS:
+        title = title[:RECALL_POINTER_CHARS] + "\u2026"
+    return f"- [{label}] {title}"
 
 
 def render_recall(
@@ -138,13 +165,18 @@ def render_recall(
     header = f"{RECALL_HEADER} {RECALL_ESCALATION}" if readonly else RECALL_HEADER
     parts = [f"## rekal memory{scope}\n{header}"]
     used = len(parts[0])
+    hidden: list[MemoryResult] = []
     for i, memory in enumerate(memories):
         block = memory_block(memory, readonly=readonly)
         size = len(block) + 2  # + the "\n\n" joining it to the previous part
         if i > 0 and used + size > RECALL_BUDGET_CHARS:
+            hidden.append(memory)
             continue
         parts.append(block)
         used += size
+    if hidden:
+        pointers_header = RECALL_POINTERS_HEADER_READONLY if readonly else RECALL_POINTERS_HEADER
+        parts.append("\n".join([pointers_header, *map(memory_pointer, hidden)]))
     return "\n\n".join(parts)
 
 

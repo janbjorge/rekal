@@ -61,7 +61,7 @@ Claude Code's built-in auto memory ([settings](https://code.claude.com/docs/en/s
 | Hook | What it does |
 |------|--------------|
 | `SessionStart` | Tells the agent that memory lives only in rekal. Injects no memories yet, because there is no prompt to match. |
-| `UserPromptSubmit` | Recalls memories that match your prompt and injects the best hits under `## rekal memory`. |
+| `UserPromptSubmit` | Recalls memories that match your prompt and injects the best hits under `## rekal memory`, plus a one-line title for each match that did not fit. |
 | `PreCompact` | Before an automatic compaction, runs an agent hook that saves durable facts from the conversation. |
 | `SessionEnd` | Starts a detached, headless `claude -p` that saves durable facts from the transcript. It runs with `--restricted` (no shell or web tools, file access limited to the project and the transcript folder, only `memory_build_context` and `memory_store` pre-approved), stops after 25 turns, and counts toward your Claude usage. |
 | `PreToolUse` | Denies reads and writes of `MEMORY.md`, `MEMORIES.md`, and their `.txt` variants, and points the agent to rekal instead. |

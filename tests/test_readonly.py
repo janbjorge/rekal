@@ -18,7 +18,7 @@ import aiosqlite
 import pytest
 from mcp.server.mcpserver import Context
 
-from rekal.__main__ import RECALL_BUDGET_CHARS, render_recall, run_recall
+from rekal.__main__ import RECALL_BUDGET_CHARS, RECALL_POINTER_CHARS, render_recall, run_recall
 from rekal.adapters.app_context import AppContext
 from rekal.adapters.mcp_adapter import RECALL_INSTRUCTIONS, create_server, lifespan
 from rekal.adapters.sqlite_adapter import SqliteDatabase
@@ -232,7 +232,7 @@ def test_render_budget_drops_overflow_but_keeps_top_hit() -> None:
     # Top hit always ships even over budget; once it alone exceeds the
     # budget nothing follows it, not even a memory that would fit by itself.
     assert "x" * 50 in out
-    assert "small fact" not in out
+    assert "### [gotcha]" not in out
 
 
 def test_render_budget_skips_oversize_and_fills_with_later_memories() -> None:
@@ -242,9 +242,9 @@ def test_render_budget_skips_oversize_and_fills_with_later_memories() -> None:
     big = mem("x" * RECALL_BUDGET_CHARS, tags=["brief"])
     last = mem("last small fact", tags=["config"])
     out = render_recall([first, big, last], project=None, fmt="text", readonly=True)
-    assert "x" * 50 not in out
+    assert "x" * (RECALL_POINTER_CHARS + 1) not in out
     assert out.index("first small fact") < out.index("last small fact")
-    assert len(out) <= RECALL_BUDGET_CHARS
+    assert len(out.split("\n\nAlso matched")[0]) <= RECALL_BUDGET_CHARS
 
 
 def test_render_budget_fill_never_exceeds_budget() -> None:
@@ -258,7 +258,7 @@ def test_render_budget_fill_never_exceeds_budget() -> None:
     memories = [mem(c, tags=["fact"]) for c in contents.values()]
     out = render_recall(memories, project=None, fmt="text", readonly=True)
     assert [k for k, c in contents.items() if c in out] == ["A", "C", "E"]
-    assert len(out) <= RECALL_BUDGET_CHARS
+    assert len(out.split("\n\nAlso matched")[0]) <= RECALL_BUDGET_CHARS
 
 
 def test_render_budget_counts_separators() -> None:
@@ -269,8 +269,83 @@ def test_render_budget_counts_separators() -> None:
         "z" * (RECALL_BUDGET_CHARS - len(header) - len("### [memory] (as of 2026-07-24)\n"))
     )
     out = render_recall([mem("a"), second], project=None, fmt="text", readonly=True)
-    assert "z" * 50 not in out
-    assert len(out) <= RECALL_BUDGET_CHARS
+    assert "z" * (RECALL_POINTER_CHARS + 1) not in out
+    assert len(out.split("\n\nAlso matched")[0]) <= RECALL_BUDGET_CHARS
+
+
+def oversize(title: str, *, tags: list[str] | None = None) -> MemoryResult:
+    """A memory that never fits after a top hit: title line + budget-sized body."""
+    return mem(f"{title}\n" + "x" * RECALL_BUDGET_CHARS, tags=tags or ["brief"])
+
+
+def pointer_section(out: str) -> list[str]:
+    """The lines of the not-shown section (sub-header first), or [] if absent."""
+    start = out.find("\n\nAlso matched, not shown")
+    return out[start + 2 :].split("\n") if start >= 0 else []
+
+
+def test_render_pointers_list_not_shown_in_rank_order() -> None:
+    memories = [
+        mem("top fact", tags=["gotcha"]),
+        oversize("Validators brief: field and model validators", tags=["validators"]),
+        mem("small fact that fits", tags=["config"]),
+        oversize("Serialization brief: dump modes", tags=["serialization"]),
+    ]
+    out = render_recall(memories, project=None, fmt="text", readonly=True)
+    assert "small fact that fits" in out
+    assert pointer_section(out)[1:] == [
+        "- [validators] Validators brief: field and model validators",
+        "- [serialization] Serialization brief: dump modes",
+    ]
+    assert out.endswith("- [serialization] Serialization brief: dump modes")
+
+
+def test_render_pointer_sub_header_per_mode() -> None:
+    memories = [mem("top fact"), oversize("Hidden brief")]
+    ro = render_recall(memories, project=None, fmt="text", readonly=True)
+    rw = render_recall(memories, project=None, fmt="text", readonly=False)
+    assert pointer_section(ro)[0] == (
+        "Also matched, not shown (titles only). Recall one with "
+        "`rekal recall --query '<its title words>'`:"
+    )
+    assert pointer_section(rw)[0] == (
+        "Also matched, not shown (titles only). Recall one with "
+        "memory_build_context(query=<its title words>):"
+    )
+    # No id or date on pointer lines, in either mode.
+    assert pointer_section(rw)[1:] == ["- [brief] Hidden brief"]
+
+
+def test_render_pointer_truncates_long_titles_only() -> None:
+    long_title = "L" * (RECALL_POINTER_CHARS + 1)
+    exact_title = "E" * RECALL_POINTER_CHARS
+    memories = [mem("top fact"), oversize(long_title), oversize(exact_title)]
+    out = render_recall(memories, project=None, fmt="text", readonly=True)
+    assert pointer_section(out)[1:] == [
+        "- [brief] " + "L" * RECALL_POINTER_CHARS + "\N{HORIZONTAL ELLIPSIS}",
+        "- [brief] " + exact_title,
+    ]
+
+
+def test_render_pointer_uses_first_non_empty_line_and_label_fallback() -> None:
+    hidden = mem("\n  \n  Title on line three  \n" + "x" * RECALL_BUDGET_CHARS)
+    out = render_recall([mem("top fact"), hidden], project=None, fmt="text", readonly=True)
+    assert pointer_section(out)[1:] == ["- [memory] Title on line three"]
+
+
+def test_render_no_pointer_section_when_all_shown() -> None:
+    out = render_recall([mem("one"), mem("two")], project=None, fmt="text", readonly=True)
+    assert "Also matched" not in out
+    # Over-budget top hit alone: nothing was cut, so no section either.
+    alone = render_recall([oversize("Only")], project=None, fmt="text", readonly=True)
+    assert "Also matched" not in alone
+    assert render_recall([], project=None, fmt="text", readonly=True) == ""
+
+
+def test_render_json_has_no_pointers() -> None:
+    memories = [mem("top fact"), oversize("Hidden brief")]
+    out = render_recall(memories, project=None, fmt="json", readonly=True)
+    assert out == json.dumps([m.model_dump() for m in memories], indent=2)
 
 
 def test_render_golden_payload() -> None:
