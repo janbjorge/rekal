@@ -229,9 +229,48 @@ def test_render_budget_drops_overflow_but_keeps_top_hit() -> None:
     big = mem("x" * (RECALL_BUDGET_CHARS + 100), tags=["brief"])
     small = mem("small fact", tags=["gotcha"])
     out = render_recall([big, small], project=None, fmt="text", readonly=True)
-    # Top hit always ships even over budget; the next memory is dropped whole.
+    # Top hit always ships even over budget; once it alone exceeds the
+    # budget nothing follows it, not even a memory that would fit by itself.
     assert "x" * 50 in out
     assert "small fact" not in out
+
+
+def test_render_budget_skips_oversize_and_fills_with_later_memories() -> None:
+    # An oversize memory mid-list is skipped, not a stop: smaller memories
+    # ranked after it still fill the remaining budget, in rank order.
+    first = mem("first small fact", tags=["gotcha"])
+    big = mem("x" * RECALL_BUDGET_CHARS, tags=["brief"])
+    last = mem("last small fact", tags=["config"])
+    out = render_recall([first, big, last], project=None, fmt="text", readonly=True)
+    assert "x" * 50 not in out
+    assert out.index("first small fact") < out.index("last small fact")
+    assert len(out) <= RECALL_BUDGET_CHARS
+
+
+def test_render_budget_fill_never_exceeds_budget() -> None:
+    # Filling past a skipped memory still respects the budget: each later
+    # memory ships only if it fits in what is left, so D (fits alone, not
+    # after A and C) is skipped while the smaller E still ships.
+    contents = {
+        k: k + k.lower() * size
+        for k, size in [("A", 1000), ("B", 4000), ("C", 2000), ("D", 2000), ("E", 500)]
+    }
+    memories = [mem(c, tags=["fact"]) for c in contents.values()]
+    out = render_recall(memories, project=None, fmt="text", readonly=True)
+    assert [k for k, c in contents.items() if c in out] == ["A", "C", "E"]
+    assert len(out) <= RECALL_BUDGET_CHARS
+
+
+def test_render_budget_counts_separators() -> None:
+    # A second memory sized to fit only if the "\n\n" separators are
+    # ignored must be skipped: the rendered text is what the budget caps.
+    header = render_recall([mem("a")], project=None, fmt="text", readonly=True)
+    second = mem(
+        "z" * (RECALL_BUDGET_CHARS - len(header) - len("### [memory] (as of 2026-07-24)\n"))
+    )
+    out = render_recall([mem("a"), second], project=None, fmt="text", readonly=True)
+    assert "z" * 50 not in out
+    assert len(out) <= RECALL_BUDGET_CHARS
 
 
 def test_render_golden_payload() -> None:

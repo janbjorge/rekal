@@ -103,8 +103,9 @@ RECALL_ESCALATION = (
 
 # ~1200 tokens. Injection is paid on every turn via the cached prefix, so the
 # block is budgeted; whole memories only (a truncated brief is a corrupted
-# brief), highest-scored first, and the top hit always ships even when it
-# alone exceeds the budget.
+# brief), highest-scored first. A memory that does not fit is skipped, not a
+# stop: later, smaller memories still fill the remaining budget. The top hit
+# always ships even when it alone exceeds the budget; nothing follows it then.
 RECALL_BUDGET_CHARS = 4800
 
 
@@ -139,10 +140,11 @@ def render_recall(
     used = len(parts[0])
     for i, memory in enumerate(memories):
         block = memory_block(memory, readonly=readonly)
-        if i > 0 and used + len(block) > RECALL_BUDGET_CHARS:
-            break
+        size = len(block) + 2  # + the "\n\n" joining it to the previous part
+        if i > 0 and used + size > RECALL_BUDGET_CHARS:
+            continue
         parts.append(block)
-        used += len(block)
+        used += size
     return "\n\n".join(parts)
 
 
