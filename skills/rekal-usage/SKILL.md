@@ -1,37 +1,38 @@
 ---
 name: rekal-usage
 description: >
-  Operational guide for rekal memory tools. Precise rules for when/how to call
-  each tool, with exact parameters and decision trees. Use when onboarding
+  Operational guide for the rekal memory CLI. Precise rules for when/how to run
+  each command, with exact flags and decision trees. Use when onboarding
   to a rekal workspace, or when user asks "how do I use rekal",
   "what rekal tools", "help with memory". Trigger: /rekal-usage.
-allowed-tools: mcp__rekal__memory_build_context mcp__rekal__memory_store mcp__rekal__memory_delete
+allowed-tools: Bash(rekal:*)
 ---
 
-You have persistent memory via three rekal MCP tools. Follow these rules exactly.
+You have persistent memory via the `rekal` CLI. Follow these rules exactly.
 
 ## The surface
 
-| tool | purpose |
-|------|---------|
-| `memory_build_context(query, project?, limit?, min_score?)` | recall: hybrid search over stored memories |
-| `memory_store(content, project?, tags?, replaces?)` | persist one distilled fact; `replaces=<old_id>` updates an existing one |
-| `memory_delete(memory_id)` | remove a memory that is wrong or obsolete |
+| command | purpose |
+|---------|---------|
+| `rekal recall --query '<topic>' [--limit N]` | recall: hybrid search over stored memories |
+| `rekal store '<memory>' [--tag T]... [--replaces ID]` | persist one distilled fact; `--replaces <old_id>` updates an existing one |
+| `rekal delete ID` | remove a memory that is wrong or obsolete |
 
-Admin operations (health report, export, bulk prune) live in the CLI:
-`rekal health`, `rekal export`, `rekal prune`.
+Admin commands: `rekal health`, `rekal export`, `rekal prune`. Add
+`--format json` to `recall`, `store` or `delete` for machine-readable
+output. Exit codes: 0 ok, 1 not found, 2 bad input, 3 memory is read-only.
 
 ## Recall is automatic
 
 Relevant memories are injected automatically under '## rekal memory' on each
-prompt. Call `memory_build_context` when that block is missing or does not
+prompt. Run `rekal recall --query` when that block is missing or does not
 cover what you need, or for a different angle mid-task.
 
 ## Recalling
 
 Queries go through hybrid search: BM25 keywords + vector similarity + recency
-decay. Results below the `min_score` relevance floor (default 0.0625, ignores age) are dropped, so an empty
-result means "nothing relevant", not "nothing stored".
+decay. Results below the relevance floor (default 0.0625, ignores age) are
+dropped, so an empty result means "nothing relevant", not "nothing stored".
 
 **Do:** Use natural language with domain terms.
 ```
@@ -47,8 +48,8 @@ result means "nothing relevant", not "nothing stored".
 "the thing": no semantic content
 ```
 
-- Do not pass `project`; rekal scopes memories to `$REKAL_PROJECT` automatically.
-- Different angle on the same task = new `memory_build_context` call with a
+- Do not pass a project; rekal scopes memories to `$REKAL_PROJECT` automatically.
+- Different angle on the same task = new `rekal recall --query` run with a
   reworded query.
 
 ## Storing
@@ -56,25 +57,32 @@ result means "nothing relevant", not "nothing stored".
 ### Rule: ALWAYS recall before storing
 
 ```
-1. memory_build_context(query="<what you want to store>")
-2. Read results:
+1. rekal recall --query '<what you want to store>'
+2. Read results (each memory header ends in "(id <id>)"):
    ├── Exact duplicate found     → do nothing
-   ├── Same topic, outdated info → memory_store(content="...", replaces="<old_id>")
-   └── No match                  → memory_store(content="...", tags=[...])
+   ├── Same topic, outdated info → rekal store '...' --replaces <old_id>
+   └── No match                  → rekal store '...' --tag <tag>
 ```
 
 Never skip step 1. Duplicates degrade search quality. Two memories about the
-same topic must never coexist: `replaces` supersedes the old memory so it
+same topic must never coexist: `--replaces` supersedes the old memory so it
 stops surfacing in recall.
 
-### memory_store: exact parameters
+### rekal store: exact flags
 
-```python
-memory_store(
-    content="Ruff > Black. Faster + handles import sort.",
-    tags=["formatting", "ruff"],  # 2-4 specific tags. Not "code" or "project".
-    replaces="mem_abc123",  # ID from recall results when updating a topic.
-)
+```bash
+rekal store 'Ruff > Black. Faster + handles import sort.' \
+  --tag formatting --tag ruff \
+  --replaces 3f2a9c0d1b7e4a56   # id from recall results when updating a topic
+```
+
+2-4 specific tags, not "code" or "project". A brief or any text with quotes
+goes on stdin instead of as an argument:
+
+```bash
+rekal store --tag brief --tag auth <<'EOF'
+Auth brief — keywords: jwt, refresh, rotation, ...
+EOF
 ```
 
 ### Content rules: distill + compress, always

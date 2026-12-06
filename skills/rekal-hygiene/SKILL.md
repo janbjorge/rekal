@@ -7,7 +7,7 @@ description: >
   "memory maintenance", "check memory health", or invokes /rekal-hygiene.
   Run monthly or when recall quality degrades.
 disable-model-invocation: true
-allowed-tools: mcp__rekal__memory_build_context mcp__rekal__memory_store mcp__rekal__memory_delete Bash(rekal:*)
+allowed-tools: Bash(rekal:*)
 ---
 
 Find and fix problems in the rekal database. Every change requires explicit user approval. Never auto-delete. Never auto-modify.
@@ -37,16 +37,16 @@ Per finding, classify and propose:
 Issue?
 ├── Duplicates / same topic stored twice
 │   └── Identify the most complete version, propose replacing the others:
-│       memory_store(content="<best content>", replaces="<older id>")
+│       rekal store '<best content>' --replaces <older id>
 │
 ├── Contradiction: one outdated, one current
-│   └── Propose: memory_store(content="<current content>", replaces="<outdated id>")
+│   └── Propose: rekal store '<current content>' --replaces <outdated id>
 │
 ├── Contradiction: unclear which is correct
 │   └── Ask user: "Which is correct? [A] or [B]?"
 │
 ├── Content < 20 characters or meaningless alone
-│   └── Propose: reword with more context (store with replaces), or delete if worthless
+│   └── Propose: reword with more context (store with --replaces), or delete if worthless
 │
 └── No issues → skip
 ```
@@ -71,8 +71,8 @@ Wait for explicit approval. Do NOT execute anything until user approves.
 After user approves (all or specific items):
 
 1. Run each approved operation:
-   - `memory_store(..., replaces=<id>)` for duplicates, corrections, re-scoping
-   - `memory_delete` only for worthless entries (user explicitly approved)
+   - `rekal store '<content>' --replaces <id>` for duplicates, corrections, re-scoping
+   - `rekal delete <id>` only for worthless entries (user explicitly approved)
    - `rekal prune --older-than-days N --yes` for approved bulk cleanup
 2. Report what was done, one line per action
 3. Run `rekal health` again, report improvement:
@@ -86,7 +86,7 @@ These are hard rules. No exceptions.
 - **Never auto-delete.** Every deletion requires user approval.
 - **Never auto-modify.** All changes proposed first, executed after approval.
 - **Skip < 24h old memories.** Too fresh to judge quality.
-- **Replace over delete.** `replaces` keeps the topic covered. Delete only genuinely worthless entries.
+- **Replace over delete.** `--replaces` keeps the topic covered. Delete only genuinely worthless entries.
 - **No new memories.** This skill cleans. `/rekal-save` stores.
 - **No bulk approve without listing.** Always show what will change before asking for approval.
 

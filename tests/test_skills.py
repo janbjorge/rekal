@@ -4,16 +4,28 @@ from pathlib import Path
 
 import pytest
 
-from rekal.adapters.mcp_adapter import INSTRUCTIONS, RECALL_INSTRUCTIONS
-from rekal.hooks import SESSION_START_DIRECTIVE
+from rekal.hooks import (
+    BLOCK_WRITE_REASON,
+    PROMPT_SUBMIT_DIRECTIVE,
+    REDIRECT_READ_REASON,
+    SESSION_END_PROMPT,
+    SESSION_START_DIRECTIVE,
+)
 
-SKILLS_DIR = Path(__file__).resolve().parent.parent / "skills"
+ROOT = Path(__file__).resolve().parent.parent
+SKILLS_DIR = ROOT / "skills"
 SKILL_FILES = sorted(SKILLS_DIR.glob("*/SKILL.md"))
-RECALL_SKILLS = [p for p in SKILL_FILES if "memory_build_context" in p.read_text()]
-RECALL_RULES = {
+RECALL_SKILLS = [p for p in SKILL_FILES if "rekal recall" in p.read_text()]
+RECALL_RULES = {"SESSION_START_DIRECTIVE": SESSION_START_DIRECTIVE}
+# Every agent-facing text that names a rekal command.
+AGENT_TEXTS = {
     "SESSION_START_DIRECTIVE": SESSION_START_DIRECTIVE,
-    "INSTRUCTIONS": INSTRUCTIONS,
-    "RECALL_INSTRUCTIONS": RECALL_INSTRUCTIONS,
+    "PROMPT_SUBMIT_DIRECTIVE": PROMPT_SUBMIT_DIRECTIVE,
+    "SESSION_END_PROMPT": SESSION_END_PROMPT,
+    "BLOCK_WRITE_REASON": BLOCK_WRITE_REASON,
+    "REDIRECT_READ_REASON": REDIRECT_READ_REASON,
+    "hooks.json": (ROOT / "hooks" / "hooks.json").read_text(),
+    **{p.parent.name: p.read_text() for p in SKILL_FILES},
 }
 
 
@@ -23,7 +35,16 @@ def flat(text: str) -> str:
 
 @pytest.mark.parametrize("path", SKILL_FILES, ids=lambda p: p.parent.name)
 def test_skill_does_not_pass_project(path: Path) -> None:
-    assert 'project="' not in path.read_text()
+    assert "--project" not in path.read_text()
+
+
+@pytest.mark.parametrize("name", AGENT_TEXTS)
+def test_agent_text_names_no_mcp_tools(name: str) -> None:
+    # rekal has no MCP server: a tool name sends the agent after a tool that
+    # does not exist.
+    text = AGENT_TEXTS[name]
+    for gone in ("memory_store", "memory_build_context", "memory_delete", "mcp__rekal"):
+        assert gone not in text
 
 
 def test_usage_skill_is_injection_first() -> None:

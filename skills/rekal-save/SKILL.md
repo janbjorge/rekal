@@ -6,7 +6,7 @@ description: >
   session wraps up, a task finishes, or the user says goodbye/thanks/done. Also
   use when significant preferences, decisions, or discoveries emerge mid-session.
   Make sure to trigger this skill proactively. Err on the side of capturing.
-allowed-tools: mcp__rekal__memory_build_context mcp__rekal__memory_store
+allowed-tools: Bash(rekal recall:*) Bash(rekal store:*)
 ---
 
 Save durable knowledge from this session into rekal. Goal: user never repeats themselves across sessions.
@@ -46,11 +46,11 @@ If zero candidates survive, stop here. Do not force-store.
 
 For EVERY candidate, before storing:
 
-```python
-memory_build_context(query="<candidate topic in natural language>")
+```bash
+rekal recall --query '<candidate topic in natural language>'
 ```
 
-Read results. Apply:
+Read results; each memory header ends in `(id <id>)`. Apply:
 
 ```
 Recall returned results?
@@ -61,27 +61,27 @@ Recall returned results?
 │   └── SKIP. Do not store.
 │
 ├── Same topic, new/updated info
-│   └── memory_store(content="<updated content>", replaces="<matched memory id>")
+│   └── rekal store '<updated content>' --replaces <matched memory id>
 │
 └── Same topic, contradictory info
-    └── memory_store(content="<corrected content>", replaces="<matched memory id>")
+    └── rekal store '<corrected content>' --replaces <matched memory id>
         Include what changed and why in the content.
 ```
 
 **Critical rule:** Two memories about the same topic must never coexist.
-`replaces` supersedes the older memory so it stops surfacing. "User's
+`--replaces` supersedes the older memory so it stops surfacing. "User's
 preferred formatter" appears exactly once in the database.
 
 ## Step 3: Store surviving candidates
 
 Per candidate that passed dedup with no match:
 
-```python
-memory_store(
-    content="<self-contained content: what AND why>",
-    tags=["<tag1>", "<tag2>"],  # 2-4 specific tags. Not "code", "project", "general".
-)
+```bash
+rekal store '<self-contained content: what AND why>' --tag <tag1> --tag <tag2>
 ```
+
+Use 2-4 specific tags, not "code", "project", "general". Pass a brief, or any
+content with quotes, on stdin: `rekal store --tag brief <<'EOF' ... EOF`.
 
 ### Content must be self-contained
 

@@ -325,18 +325,16 @@ def test_render_pointers_list_not_shown_in_rank_order() -> None:
     assert out.endswith("- [serialization] Serialization brief: dump modes")
 
 
-def test_render_pointer_sub_header_per_mode() -> None:
+def test_render_pointer_sub_header_names_the_cli() -> None:
     memories = [mem("top fact"), oversize("Hidden brief")]
     ro = render_recall(memories, project=None, fmt="text", readonly=True)
     rw = render_recall(memories, project=None, fmt="text", readonly=False)
-    assert pointer_section(ro)[0] == (
+    expected = (
         "Also matched, not shown (titles only). Recall one with "
         "`rekal recall --query '<its title words>'`:"
     )
-    assert pointer_section(rw)[0] == (
-        "Also matched, not shown (titles only). Recall one with "
-        "memory_build_context(query=<its title words>):"
-    )
+    assert pointer_section(ro)[0] == expected
+    assert pointer_section(rw)[0] == expected
     # No id or date on pointer lines, in either mode.
     assert pointer_section(rw)[1:] == ["- [brief] Hidden brief"]
 
@@ -399,9 +397,7 @@ def test_render_golden_payload() -> None:
 
 
 def test_render_escalation_hint_readonly_only() -> None:
-    # The CLI escalation hint targets sessions with no rekal tools mounted;
-    # write-mode sessions are pointed at memory_build_context by their
-    # directive instead.
+    # Write-mode sessions already learn `rekal recall` from their directive.
     ro = render_recall([mem("A fact")], project=None, fmt="text", readonly=True)
     rw = render_recall([mem("A fact")], project=None, fmt="text", readonly=False)
     assert "rekal recall --query" in ro

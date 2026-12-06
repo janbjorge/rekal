@@ -7,7 +7,7 @@ description: >
   rekal on a new project, or when user says "init rekal", "bootstrap memory",
   "populate rekal", "scan project". Trigger: /rekal-init.
 disable-model-invocation: true
-allowed-tools: Read Glob Grep mcp__rekal__memory_build_context mcp__rekal__memory_store Bash(rekal:*)
+allowed-tools: Read Glob Grep Bash(rekal:*)
 ---
 
 Bootstrap rekal memory from a codebase. Goal: a fresh agent in a new session has enough context to work effectively without the user repeating themselves.
@@ -34,7 +34,7 @@ Report current state. If the project already has memories, warn and wait for con
 
 ## Step 1: Identify the project
 
-Determine the project name from the working directory, git remote, or config files. Prefer short, lowercase names: `rekal`, `backend`, `myapp`. Use it only in the final report. Do not pass `project`; rekal scopes memories to `$REKAL_PROJECT` automatically.
+Determine the project name from the working directory, git remote, or config files. Prefer short, lowercase names: `rekal`, `backend`, `myapp`. Use it only in the final report. Do not pass a project; rekal scopes memories to `$REKAL_PROJECT` automatically.
 
 ## Step 2: Scan for knowledge sources
 
@@ -188,7 +188,7 @@ The cost of a missing memory (user repeats themselves, agent makes wrong assumpt
 |----------|--------|----------------|
 | **Architecture overview** | README, ARCHITECTURE, AGENTS.md | "Hex arch: domain in core/, ports as Protocol classes, adapters in adapters/. DI wires at startup." |
 | **Module map** | __init__.py, directory structure | "services/ has 6 modules: auth, billing, notifications, search, inventory, reporting" |
-| **Project structure** | Directory tree, entry points | "Entry point: rekal/cli.py. MCP server: rekal/adapters/mcp_adapter.py" |
+| **Project structure** | Directory tree, entry points | "Entry point: rekal/__main__.py (typer CLI). All SQL: rekal/adapters/sqlite_adapter.py" |
 | **Key decisions** | ADRs, DESIGN.md | "Chose SQLite over Postgres for zero-config single-file deployment" |
 
 **Domain layer:**
@@ -215,7 +215,7 @@ The cost of a missing memory (user repeats themselves, agent makes wrong assumpt
 |----------|--------|----------------|
 | **Wiring / DI** | Container, startup, middleware | "FastAPI Depends for DI. Middleware chain: auth → audit log → error handler → request ID." |
 | **Conventions** | CLAUDE.md, linter configs | "No underscore prefixes. Public by default. No mutable globals." |
-| **Dependencies & stack** | pyproject.toml, package.json | "Python 3.11+, key deps: mcp[cli], aiosqlite, sqlite-vec, fastembed, pydantic" |
+| **Dependencies & stack** | pyproject.toml, package.json | "Python 3.11+, key deps: typer, aiosqlite, sqlite-vec, fastembed, pydantic" |
 | **Build & CI** | Makefile, CI configs | "CI: ruff check, ruff format --check, ty check, pytest 100% coverage required" |
 | **Test patterns** | conftest.py, fixtures | "Tests use testcontainers for Postgres+Redis. Factory pattern. 8 parallel pytest workers." |
 | **Deploy & infra** | Docker, CI/CD | "Deploy via git tag vX.Y.Z → CI builds and publishes to PyPI" |
@@ -235,17 +235,20 @@ The cost of a missing memory (user repeats themselves, agent makes wrong assumpt
 
 On re-init (memories already exist), recall before each store:
 
-```python
-memory_build_context(query="<candidate topic>")
+```bash
+rekal recall --query '<candidate topic>'
 ```
 
 ```
 Recall results?
-├── No match         → memory_store(content, tags)
+├── No match         → rekal store '<content>' --tag <tag>
 ├── Same info exists → SKIP (duplicate)
-├── Outdated version → memory_store(content, replaces="<old_id>")
-└── Contradicts      → memory_store(content, replaces="<old_id>"), include what changed
+├── Outdated version → rekal store '<content>' --replaces <old_id>
+└── Contradicts      → rekal store '<content>' --replaces <old_id>, include what changed
 ```
+
+Pass long memories, or any content with quotes, on stdin:
+`rekal store --tag <tag> <<'EOF' ... EOF`.
 
 ### Content rules
 
@@ -265,7 +268,7 @@ Bad:  "As described in the README..."     (references source)
 ### Tags must be specific
 
 ```
-Good: ["architecture", "mcp", "sqlite", "tool-pattern"]
+Good: ["architecture", "cli", "sqlite", "tool-pattern"]
 Bad:  ["code", "project", "structure"]
 ```
 
@@ -299,8 +302,8 @@ Summarize what was captured:
 > - 2 existing memories replaced
 >
 > **Captured:**
-> - Architecture: three-layer MCP → tools → DB
-> - Stack: Python 3.11, mcp[cli], aiosqlite, sqlite-vec
+> - Architecture: typer CLI → SqliteDatabase (all SQL)
+> - Stack: Python 3.11, typer, aiosqlite, sqlite-vec
 > - Conventions: no Any, no underscore prefixes, dataclasses everywhere
 > - CI: ruff + ty + pytest 100% coverage
 > - Test rules: no mocking, real SQLite, deterministic embeddings

@@ -50,6 +50,13 @@ async def fts_hits(db: SqliteDatabase, term: str) -> list[str]:
         return [row["id"] async for row in cursor]
 
 
+@pytest.fixture(autouse=True)
+def no_claude_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the session-start hook from appending to a real Claude Code env
+    file when the suite itself runs inside a Claude Code session."""
+    monkeypatch.delenv("CLAUDE_ENV_FILE", raising=False)
+
+
 @pytest.fixture
 async def db() -> AsyncIterator[SqliteDatabase]:
     """Provide a fully initialized in-memory SqliteDatabase."""

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import os
 import struct
 import subprocess
 import sys
@@ -82,7 +83,21 @@ def test_session_start_readonly_directive(monkeypatch: pytest.MonkeyPatch) -> No
     result = runner.invoke(app, ["--db", "/nonexistent/db.sqlite", "hook", "session-start"])
     ctx = injected_context(result, "SessionStart")
     assert "read-only" in ctx
-    assert "memory_store" not in ctx
+    assert "--replaces" not in ctx
+
+
+def test_session_start_puts_this_rekal_on_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Plugin hooks run rekal from uvx's cache, off PATH; the env file is how
+    # the agent's own `rekal store` reaches the same version. Appended, so
+    # another hook's lines survive.
+    with tempfile.TemporaryDirectory() as tmp:
+        env_file = Path(tmp) / "claude.env"
+        env_file.write_text("export OTHER=1\n")
+        monkeypatch.setenv("CLAUDE_ENV_FILE", str(env_file))
+        runner.invoke(app, ["--db", "/nonexistent/db.sqlite", "hook", "session-start"])
+        lines = env_file.read_text().splitlines()
+        assert lines[0] == "export OTHER=1"
+        assert lines[1] == f'export PATH={Path(sys.executable).parent}:"$PATH"'
 
 
 def test_user_prompt_readonly_with_match(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -102,7 +117,7 @@ def test_user_prompt_readonly_with_match(monkeypatch: pytest.MonkeyPatch) -> Non
         ctx = injected_context(result, "UserPromptSubmit")
         assert "Ruff over Black" in ctx
         assert "(id " not in ctx
-        assert "memory_store" not in ctx
+        assert "rekal store" not in ctx
         assert "cite anchors" in ctx  # trust header does the framing
 
 
@@ -218,6 +233,7 @@ def make_claude_stub(tmp: Path) -> tuple[Path, Path, Path]:
     stub.write_text(
         "#!/bin/sh\n"
         f'printf \'%s\\n\' "$@" > "{args_file}"\n'
+        f'printf \'%s\' "$PATH" > "{tmp / "record.path"}"\n'
         f'printf \'%s\' "$REKAL_SESSION_END_SAVE" > "{env_file}"\n'
     )
     stub.chmod(0o755)
@@ -260,11 +276,14 @@ def test_session_end_spawns_headless_save() -> None:
         assert "rekal-save" in argv[1]
         assert "--allowedTools" in argv
         allowed = argv[argv.index("--allowedTools") + 1].split(",")
-        assert allowed == ["mcp__rekal__memory_build_context", "mcp__rekal__memory_store"]
-        assert not any(rule.startswith("Read") for rule in argv)
+        assert allowed == ["Bash(rekal recall:*)", "Bash(rekal store:*)"]
         assert "--restricted" in argv
+        assert argv[argv.index("--tools") + 1] == "Read,Bash"
         assert argv[argv.index("--add-dir") + 1] == str(transcript.parent)
         assert env_file.read_text() == "1"  # child carries the recursion guard
+        # The bare `rekal` in the prompt resolves to this rekal first.
+        child_path = (tmp / "record.path").read_text().split(os.pathsep)
+        assert child_path[0] == str(Path(sys.executable).parent)
 
 
 def test_session_end_recursion_guard(monkeypatch: pytest.MonkeyPatch) -> None:

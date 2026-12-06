@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -105,11 +106,10 @@ RECALL_HEADER = (
     "only for what these do not cover."
 )
 
-# Readonly sessions mount no rekal tools, so when a long task drifts past
-# what the prompt-matched block covers, the shell CLI is the only escalation
-# channel. It is priced like any other shell call but returns distilled,
-# anchored briefs instead of raw file text. Write-mode sessions already get
-# a memory_build_context pointer from their directive, so this ships only in
+# When a long task drifts past what the prompt-matched block covers, the
+# shell CLI is the escalation channel. It is priced like any other shell call
+# but returns distilled, anchored briefs instead of raw file text. Write-mode
+# sessions already get this pointer from their directive, so it ships only in
 # the readonly header.
 RECALL_ESCALATION = (
     "If you need stored knowledge on a topic this block does not cover, run "
@@ -133,10 +133,6 @@ RECALL_POINTER_CHARS = 120
 # Pointers make a match that did not fit discoverable, so the agent can pull
 # it through whichever recall channel its session has.
 RECALL_POINTERS_HEADER = (
-    "Also matched, not shown (titles only). Recall one with "
-    "memory_build_context(query=<its title words>):"
-)
-RECALL_POINTERS_HEADER_READONLY = (
     "Also matched, not shown (titles only). Recall one with "
     "`rekal recall --query '<its title words>'`:"
 )
@@ -191,8 +187,7 @@ def render_recall(
         parts.append(block)
         used += size
     if hidden:
-        pointers_header = RECALL_POINTERS_HEADER_READONLY if readonly else RECALL_POINTERS_HEADER
-        parts.append("\n".join([pointers_header, *map(memory_pointer, hidden)]))
+        parts.append("\n".join([RECALL_POINTERS_HEADER, *map(memory_pointer, hidden)]))
     return "\n\n".join(parts)
 
 
@@ -575,7 +570,31 @@ def hook_session_start(ctx: typer.Context) -> None:
     from rekal.config import resolve_readonly
 
     readonly = resolve_readonly(get_db_path(ctx.obj))
+    export_rekal_path()
     emit(hooks.context_payload("SessionStart", hooks.directive("SessionStart", readonly=readonly)))
+
+
+def rekal_bin_dir() -> Path:
+    """The directory holding the `rekal` script that is running now.
+
+    Under the plugin's `uvx --from rekal==X` this is uvx's cached env, which
+    is not on PATH, so the agent's `rekal store` would miss or hit another
+    version."""
+    return Path(sys.executable).parent
+
+
+def export_rekal_path() -> None:
+    """Prepend this rekal's bin dir to PATH for the session's shell commands.
+
+    Claude Code sources $CLAUDE_ENV_FILE (set for SessionStart hooks only)
+    before each Bash command, so the directive's `rekal ...` commands run the
+    same pinned version as the hooks. Other agents never set it."""
+    env_file = os.environ.get("CLAUDE_ENV_FILE")
+    if not env_file:
+        return
+    line = f'export PATH={shlex.quote(str(rekal_bin_dir()))}:"$PATH"\n'
+    with Path(env_file).open("a") as fh:
+        fh.write(line)
 
 
 @hook_app.command("user-prompt-submit", help="UserPromptSubmit: inject query recall + directive.")
@@ -631,13 +650,16 @@ def hook_session_end(
             executable,
             "-p",
             hooks.session_end_prompt(transcript),
-            # --allowedTools only pre-approves; --restricted is what drops shell/web
-            # tools and user settings, and --add-dir lets Read reach the transcript.
+            # --restricted drops shell/web tools and user settings unless --tools
+            # names them; --allowedTools then approves only the two rekal commands,
+            # and --add-dir lets Read reach the transcript.
             "--restricted",
+            "--tools",
+            "Read,Bash",
             "--add-dir",
             str(Path(transcript).parent),
             "--allowedTools",
-            "mcp__rekal__memory_build_context,mcp__rekal__memory_store",
+            "Bash(rekal recall:*),Bash(rekal store:*)",
             # Extraction is a short bounded task; the cap keeps a confused
             # headless run from burning tokens unattended.
             "--max-turns",
@@ -647,7 +669,12 @@ def hook_session_end(
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         start_new_session=True,
-        env={**os.environ, "REKAL_SESSION_END_SAVE": "1"},
+        # The bare `rekal` the prompt names must be this pinned version.
+        env={
+            **os.environ,
+            "REKAL_SESSION_END_SAVE": "1",
+            "PATH": f"{rekal_bin_dir()}{os.pathsep}{os.environ.get('PATH', '')}",
+        },
     )
 
 
