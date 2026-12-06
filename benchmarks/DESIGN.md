@@ -192,6 +192,10 @@ Notes:
 
 - model nondeterminism -> N=3, median; model recorded per row, aggregate
   warns on mixed models
+- model tier -> `run --model NAME` records `requested_model` per row;
+  `run --resume` and `judge --resume` match rows by tier, and
+  `aggregate --model NAME` reports one tier (nonzero exit if none match). `learn` and `judge` never take it, so the seed and
+  the grader stay fixed across tiers
 - memory quality dominates -> seed DB built by an anchored-brief learn
   prompt, frozen, verified, probed
 - success parity enforced by judge; `aggregate` exits nonzero on LOSES or

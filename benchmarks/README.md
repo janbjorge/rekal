@@ -114,7 +114,14 @@ end (`--pair` picks which pair; default is the first). The aggregate verdict
 is its exit code.
 
 `run` options: `--n 3` (runs per question/arm), `--arms cold,warm-empty,warm-seed`,
-`--roles seed,heldout`. Unknown arm/role values are rejected up front.
+`--roles seed,heldout`, `--model NAME` (passed as `claude --model` to the
+measured arms and recorded per row as `requested_model`; `smoke` and
+`pipeline` take it too, pass it to their run step and report that tier in
+their aggregate step, never to `learn` or `judge`). `run --resume` and
+`judge --resume` match rows by tier, so one results file can hold several.
+Compare tiers with `aggregate --model NAME`, which keeps rows whose
+requested or reported model equals NAME and exits nonzero, listing the
+models present, when none match. Unknown arm/role values are rejected up front.
 
 `setup`, `learn`, and `run` self-heal a deleted `repos/` by re-cloning the
 pinned SHA, so the gitignored clones can be wiped and rebuilt any time.

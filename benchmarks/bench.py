@@ -369,6 +369,9 @@ class RunResult:
     answer: str = ""
     is_error: bool = False
     model: str = ""
+    # The --model value the run asked for ("" = CLI default). `model` is what
+    # the CLI reports; this tells tiers apart even when aliases are used.
+    requested_model: str = ""
     contaminated: bool = False
     prov: dict[str, str] = field(default_factory=dict)
 
@@ -407,7 +410,7 @@ def explore_reads(tool_calls: dict[str, int]) -> int:
 
 
 def build_cmd(
-    arm: str, repo: str, question: str, *, store: bool = False
+    arm: str, repo: str, question: str, *, store: bool = False, model: str = ""
 ) -> tuple[list[str], dict[str, str]]:
     """Assemble the headless claude argv + full env for one arm.
 
@@ -434,6 +437,9 @@ def build_cmd(
     dedicated config dir (no global CLAUDE.md, no plugins) gives an equivalent
     clean baseline while staying authenticated. Returns (argv, env) with env
     already merged onto the parent environment.
+
+    `model` adds `--model NAME` (measured arms only: learn never passes it,
+    so the seed stays the same frozen memory across tiers).
     """
     argv = [
         "claude",
@@ -444,6 +450,7 @@ def build_cmd(
         "--verbose",
         *HEADLESS,
         "--strict-mcp-config",
+        *(["--model", model] if model else []),
     ]
     # ENABLE_TOOL_SEARCH=false loads MCP tool schemas eagerly where a server
     # is mounted (learn, warm-tool). Set for every arm so env is uniform.
@@ -648,12 +655,22 @@ def run_claude_once(
     return None
 
 
-def one_run(repo: str, arm: str, q: dict, role: str, *, run: int, pos: str) -> RunResult:
+def one_run(
+    repo: str, arm: str, q: dict, role: str, *, run: int, pos: str, model: str = ""
+) -> RunResult:
     """Execute one headless question, stream its tool pulse, print a result line."""
-    rr = RunResult(repo=repo, arm=arm, pair=q["pair"], role=role, run=run, prov=provenance())
+    rr = RunResult(
+        repo=repo,
+        arm=arm,
+        pair=q["pair"],
+        role=role,
+        run=run,
+        requested_model=model,
+        prov=provenance(),
+    )
     # Every arm gets the bare question — the trust framing lives inside the
     # injected memory block, not the prompt, so arms differ only in the hook.
-    argv, env = build_cmd(arm, repo, q[role])
+    argv, env = build_cmd(arm, repo, q[role], model=model)
     print(f"\n{pos} {q['pair']}/{role} | {arm} #{run}", flush=True)
     run_claude(argv, REPOS / repo, env, rr)
     # In an injection-only arm any rekal tool_use means the run was not wired
@@ -791,6 +808,16 @@ def arms_need_seed(arm_list: list[str]) -> bool:
     return bool({Arm.WARM_SEED, Arm.WARM_TOOL, Arm.WARM_CLI} & set(arm_list))
 
 
+def same_tier(row: dict, model: str) -> bool:
+    """Whether a recorded row was run with this --model ("" = none given).
+
+    --resume skips only same-tier rows, so a second tier on the same file is
+    measured, not skipped. Rows written before requested_model existed count
+    as "" — exactly the old resume behaviour.
+    """
+    return row.get("requested_model", "") == model
+
+
 @app.command()
 def run(
     repo: str,
@@ -810,6 +837,10 @@ def run(
             help="resume across a bench.py/config change (rows from any regime accepted)"
         ),
     ] = False,
+    model: Annotated[
+        str,
+        typer.Option(help="claude --model for the measured arms (default: the CLI's own default)"),
+    ] = "",
 ) -> None:
     """Run all questions across arms, N times each; append to results/REPO.jsonl."""
     ensure_repo(repo)
@@ -842,6 +873,8 @@ def run(
     if resume and out.exists():
         stale = accepted = 0
         for r in load_jsonl(out):
+            if not same_tier(r, model):
+                continue
             row_prov = r.get("prov", {})
             same_regime = all(row_prov.get(k) == prov[k] for k in ("bench_sha", "config_hash"))
             if not same_regime:
@@ -868,7 +901,7 @@ def run(
                     if rr := prior.get((q["pair"], role, arm, i)):
                         by_arm.setdefault(arm, []).append(rr)
                         continue
-                    rr = one_run(repo, arm, q, role, run=i, pos=f"[{done}/{total}]")
+                    rr = one_run(repo, arm, q, role, run=i, pos=f"[{done}/{total}]", model=model)
                     rr.prov = dict(prov)
                     f.write(json.dumps(rr.__dict__) + "\n")
                     f.flush()
@@ -1027,8 +1060,15 @@ def print_score_dist(scores: list[int], *, label: str) -> None:
         )
 
 
-def row_key(r: dict) -> tuple[str, str, str, int]:
-    return (r["pair"], r["role"], r["arm"], r["run"])
+def row_key(r: dict) -> tuple[str, str, str, int, str]:
+    # requested_model keeps two tiers' rows in one results file apart ("" =
+    # rows recorded without --model, including every pre-tier row).
+    return (r["pair"], r["role"], r["arm"], r["run"], r.get("requested_model", ""))
+
+
+def judged_index(judged: list[dict]) -> dict[tuple[str, str, str, int, str], dict]:
+    """Prior judged rows by row_key: what judge --resume and the merge reuse."""
+    return {row_key(j): j for j in judged}
 
 
 def select_judge_rows(
@@ -1139,10 +1179,9 @@ def judge(
             f"results/{repo}.judged.jsonl"
         )
     out_path = Path(out) if out is not None else RESULTS / f"{repo}.judged.jsonl"
-    done: dict[tuple[str, str, str, int], dict] = {}
+    done: dict[tuple[str, str, str, int, str], dict] = {}
     if out_path.exists():
-        for j in load_jsonl(out_path):
-            done[row_key(j)] = j
+        done = judged_index(load_jsonl(out_path))
         if resume:
             print(f"resume: {len(done)} judged rows will be skipped")
         elif filtered:
@@ -1239,6 +1278,23 @@ def load_aggregate_rows(repo: str, allow_unjudged: bool) -> list[dict]:
     return rows
 
 
+def tier_rows(rows: list[dict], model: str) -> list[dict]:
+    """Rows of one model tier: `model` equals the requested --model OR the
+    id the CLI reported, so an alias and its resolved id both work and rows
+    recorded before requested_model existed match by reported id."""
+    return [r for r in rows if model in (r.get("requested_model", ""), r.get("model", ""))]
+
+
+def no_tier_message(rows: list[dict], model: str) -> str:
+    """Why `aggregate --model` found nothing: the tiers the file does hold."""
+    requested = sorted({r.get("requested_model", "") for r in rows} - {""})
+    reported = sorted({r.get("model", "") for r in rows} - {""})
+    return (
+        f"ERROR: no rows for model {model!r}. Requested models present: "
+        f"{requested or 'none'}; reported models present: {reported or 'none'}"
+    )
+
+
 def print_pair_table(repo: str, pairs: list[str], p: Pools) -> None:
     print(f"\n=== {repo}: medians per (pair, role) — cost first ===")
     print(
@@ -1308,6 +1364,13 @@ def aggregate(
     allow_unjudged: Annotated[
         bool, typer.Option(help="report without quality grades (savings unverifiable)")
     ] = False,
+    model: Annotated[
+        str,
+        typer.Option(
+            help="report one tier only: rows whose requested --model OR reported model id "
+            "equals NAME (default: all rows)"
+        ),
+    ] = "",
 ) -> None:
     """Cost-first medians per arm + overhead/benefit decomposition + HEADLINE.
 
@@ -1316,6 +1379,12 @@ def aggregate(
     so pipelines can't miss the verdict.
     """
     rows = load_aggregate_rows(repo, allow_unjudged)
+    if model:
+        tier = tier_rows(rows, model)
+        if not tier:
+            sys.exit(no_tier_message(rows, model))
+        rows = tier
+        print(f"model tier {model!r}: {len(rows)} rows")
     pools = Pools()
     for r in rows:
         pools.add(r)
@@ -1475,6 +1544,10 @@ def pipeline(
         ),
     ] = False,
     relearn: Annotated[bool, typer.Option(help="rebuild the seed DB even if one exists")] = False,
+    model: Annotated[
+        str,
+        typer.Option(help="claude --model for the run step; aggregate reports that tier only"),
+    ] = "",
 ) -> None:
     """(learn if needed) -> run -> judge -> aggregate. The verdict is the exit code.
 
@@ -1491,9 +1564,18 @@ def pipeline(
             learn(repo)
         else:
             print(f"pipeline: reusing frozen seed DB ({count} memories); --relearn to rebuild")
-    run(repo, n=n, arms=arms, roles=roles, pairs=pairs, resume=resume, accept_regime=accept_regime)
+    run(
+        repo,
+        n=n,
+        arms=arms,
+        roles=roles,
+        pairs=pairs,
+        resume=resume,
+        accept_regime=accept_regime,
+        model=model,
+    )
     judge(repo, resume=resume)
-    aggregate(repo)
+    aggregate(repo, model=model)
 
 
 # Tier 2 smoke defaults: the smallest paid slice that still exercises the whole
@@ -1510,6 +1592,10 @@ def smoke(
         str | None, typer.Option(help="pair to smoke (default: first in questions)")
     ] = None,
     relearn: Annotated[bool, typer.Option(help="rebuild the seed DB even if one exists")] = False,
+    model: Annotated[
+        str,
+        typer.Option(help="claude --model for the run step; aggregate reports that tier only"),
+    ] = "",
 ) -> None:
     """Tiny paid spot-check ($): one pair, seed role, cold vs warm-seed, N=1.
 
@@ -1527,9 +1613,9 @@ def smoke(
         print(f"smoke: reusing frozen seed DB ({count} memories); --relearn to rebuild")
     target = pair or load_questions(repo)[0]["pair"]
     arms = ",".join(SMOKE_ARMS)
-    run(repo, n=1, arms=arms, roles=Role.SEED, pairs=target)
+    run(repo, n=1, arms=arms, roles=Role.SEED, pairs=target, model=model)
     judge(repo)
-    aggregate(repo)
+    aggregate(repo, model=model)
 
 
 if __name__ == "__main__":

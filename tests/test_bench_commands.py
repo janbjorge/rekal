@@ -21,7 +21,8 @@ from typer.testing import CliRunner
 
 BENCH_PATH = Path(__file__).resolve().parents[1] / "benchmarks" / "bench.py"
 
-# Option names each command exposed before the Annotated conversion (c154fce).
+# Option names each command exposed before the Annotated conversion (c154fce),
+# plus --model on run, aggregate, pipeline and smoke.
 EXPECTED_OPTIONS: dict[str, set[str]] = {
     "setup": set(),
     "run": {
@@ -33,10 +34,11 @@ EXPECTED_OPTIONS: dict[str, set[str]] = {
         "--no-resume",
         "--accept-regime",
         "--no-accept-regime",
+        "--model",
     },
     "learn": set(),
     "judge": {"--resume", "--no-resume", "--pairs", "--roles", "--arms", "--limit", "--out"},
-    "aggregate": {"--allow-unjudged", "--no-allow-unjudged"},
+    "aggregate": {"--allow-unjudged", "--no-allow-unjudged", "--model"},
     "probe": set(),
     "eval": {"--min-hit1"},
     "pipeline": {
@@ -50,8 +52,9 @@ EXPECTED_OPTIONS: dict[str, set[str]] = {
         "--no-accept-regime",
         "--relearn",
         "--no-relearn",
+        "--model",
     },
-    "smoke": {"--pair", "--relearn", "--no-relearn"},
+    "smoke": {"--pair", "--relearn", "--no-relearn", "--model"},
 }
 
 
