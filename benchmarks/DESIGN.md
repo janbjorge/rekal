@@ -94,7 +94,7 @@ to cold, so a rekal tool call is structurally impossible in a measured run
 | warm-empty | recall hook only, zero MCP     | missing file  | isolates FIXED overhead (hook payload) |
 | warm-seed  | recall hook only, zero MCP     | frozen seed   | recall benefit                         |
 | warm-tool  | readonly MCP + recall hook     | frozen seed   | OPT-IN comparison: price of tool recall vs injection |
-| learn      | full MCP, store on             | empty->seed   | build the frozen seed DB once (not measured) |
+| learn      | full MCP, store on             | empty->seed   | build the frozen seed DB once (cost recorded as ingest, not an arm) |
 
 Decomposition (dollars — the honest axis):
 
@@ -102,6 +102,16 @@ Decomposition (dollars — the honest axis):
   nothing matches, since an empty readonly payload injects zero bytes)
 - **content benefit** = $warm-empty - $warm-seed  (what memory buys)
 - **net effect** = $cold - $warm-seed  (headline: does rekal save money?)
+- **ingest** = sum of $learn over the seed questions (what writing the
+  memory cost; `learn` records it in `results/REPO.learn.jsonl`)
+- **break-even** = ceil(ingest / net effect) warm queries per role, or
+  "never" when net effect is zero or negative. It uses the full learn
+  cost, which also pays for answering the seed questions, so it is an
+  upper bound; the lower reading is the **marginal** cost of writing
+  memory = ingest - median $cold(seed) x seed questions
+
+The plugin's SessionEnd / PreCompact save passes are a separate ingest
+cost that is still unpriced: the benchmark does not exercise them.
 
 Notes:
 

@@ -92,14 +92,14 @@ store tool exists to waste turns on) + the UserPromptSubmit recall hook.
 | command             | tier | does                                                        |
 |---------------------|------|-------------------------------------------------------------|
 | `setup`             | -    | clone all pinned repos, make dirs, write config/warm        |
-| `learn REPO`        | $    | fresh seed DB -> answer seed Qs store-on -> freeze read-only  |
+| `learn REPO`        | $    | fresh seed DB -> answer seed Qs store-on -> freeze read-only; rewrites `results/REPO.learn.jsonl` |
 | `probe REPO`        | $0   | how many memories recall returns per question (raw count)   |
 | `eval REPO`         | $0   | right-subsystem recall: hit@1 / MRR / blind / injected, PASS/FAIL |
 | `smoke REPO`        | $    | tiny paid slice: 1 pair, seed role, cold vs warm-seed, N=1  |
 | `run REPO`          | $$$  | run every question x arm x N, append `results/REPO.jsonl`   |
 | `judge REPO`        | $$   | grade each answer 0-2 vs source -> `results/REPO.judged.jsonl` |
 |                     |      | filters (`--pairs/--roles/--arms/--limit`) require `--out`     |
-| `aggregate REPO`    | $0   | median tables + overhead/benefit/net + quality parity       |
+| `aggregate REPO`    | $0   | median tables + overhead/benefit/net + quality parity + ingest break-even |
 | `pipeline REPO`     | $$$  | learn if needed -> run -> judge -> aggregate (full matrix)     |
 
 `eval REPO` is the default gate: it recalls each question against the frozen
@@ -156,7 +156,9 @@ the agent actually called `memory_store`, so the warm arm now has something
 to recall. `+0` with a WARNING means it answered without storing (the seed
 DB stays empty and `warm-seed` would just equal `warm-empty`). The final
 line reports the frozen total; `run` refuses `warm-seed` if the seed DB is
-empty.
+empty. Each seed question's cost and tokens go to `results/REPO.learn.jsonl`
+(arm `learn`, same row shape as `run`), rewritten from scratch on every
+`learn` because the seed DB is too.
 
 ## Reading `aggregate`
 
@@ -169,6 +171,16 @@ empty.
   If warm scored materially worse it's flagged `WARM WORSE, savings
   suspect`, since a cheap wrong answer is not a win. Run `judge` first or
   `aggregate` warns that quality is unverified.
+- Ingest: the total learn cost from `results/REPO.learn.jsonl`, and per
+  role the break-even: how many warm queries repay it at that role's median
+  net saving per query (`never` when the saving is zero or negative). If
+  the file is missing it says ingest cost was not recorded and `learn` must
+  be re-run. The HEADLINE and exit code ignore ingest. Break-even uses the
+  full learn cost, which includes answering the seed questions, so it is an
+  upper bound. When cold seed runs exist, one more line gives the lower
+  reading: what cold pays for the same seed questions (median cold seed
+  cost x seed questions) and the marginal cost of writing memory (learn
+  cost minus that).
 
 ## Notes
 

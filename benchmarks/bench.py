@@ -36,6 +36,7 @@ gitignored.
 
 import hashlib
 import json
+import math
 import re
 import statistics
 import subprocess
@@ -957,6 +958,20 @@ def learn_prompt(repo: str, q: dict) -> str:
     )
 
 
+def learn_results(repo: str) -> Path:
+    """Where `learn` records what building the seed DB cost."""
+    return RESULTS / f"{repo}.learn.jsonl"
+
+
+def write_learn_rows(path: Path, rows: list[RunResult]) -> None:
+    """Rewrite the learn cost file: one RunResult row per seed question.
+
+    Rewritten, never appended: learn always rebuilds the seed DB from empty,
+    so rows from an older learn would price a DB that no longer exists.
+    """
+    path.write_text("".join(json.dumps(rr.__dict__) + "\n" for rr in rows))
+
+
 @app.command()
 def learn(repo: str) -> None:
     """Build this repo's seed DB: answer each seed question with store on, then
@@ -974,16 +989,23 @@ def learn(repo: str) -> None:
     if seed.exists():
         seed.chmod(0o644)
         seed.unlink()
+    out = learn_results(repo)
+    out.unlink(missing_ok=True)  # its rows priced the seed DB just deleted
     write_warm_config()
     qs = load_questions(repo)
+    rows: list[RunResult] = []
     for q in qs:
         # warm-seed shape targets this repo's seed DB; store=True exposes the
         # write tool (measured runs don't get it) and the prompt turns it on.
         argv, env = build_cmd(Arm.WARM_SEED, repo, learn_prompt(repo, q), store=True)
         before = mem_count(seed)
         print(f"\nlearning {q['pair']} ...", flush=True)
-        rr = RunResult(repo=repo, arm="learn", pair=q["pair"], role=Role.SEED, run=0)
+        rr = RunResult(
+            repo=repo, arm="learn", pair=q["pair"], role=Role.SEED, run=0, prov=provenance()
+        )
         run_claude(argv, REPOS / repo, env, rr)
+        rows.append(rr)
+        write_learn_rows(out, rows)  # per question, so a crashed learn keeps what it paid for
         stored = mem_count(seed) - before
         print(f"learned: {q['pair']:<22} (+{stored} memories)")
         if stored == 0:
@@ -1358,6 +1380,42 @@ def role_verdict(role: str, p: Pools) -> str | None:
     return f"{role}: LOSES ({100 * (cc - wsc) / cc:+.1f}% cost)"
 
 
+def break_even(cost: float, saving: float) -> int | None:
+    """Warm queries needed to repay `cost` at `saving` per query; None = never."""
+    if saving <= 0:
+        return None
+    return math.ceil(cost / saving)
+
+
+def ingest_lines(repo: str, learn_rows: list[dict] | None, p: Pools) -> list[str]:
+    """The ingest section: what building the seed DB cost, and per role how
+    many warm queries repay it at that role's median net saving per query."""
+    if learn_rows is None:
+        return [
+            f"\ningest: cost not recorded (no results/{repo}.learn.jsonl) -- "
+            f"re-run `learn {repo}` to record it"
+        ]
+    cost = sum(r.get("cost_usd", 0.0) for r in learn_rows)
+    lines = [f"\ningest: learn cost ${cost:.2f} over {len(learn_rows)} seed questions"]
+    if p.pooled(p.costs, Arm.COLD, Role.SEED):
+        # learn also answers the questions, which cold pays anyway: the marginal
+        # line is the lower reading, break-even below stays on the full cost.
+        cold = p.pooled_med(p.costs, Arm.COLD, Role.SEED) * len(learn_rows)
+        lines.append(
+            f"  cold answers the same {len(learn_rows)} seed questions for about ${cold:.2f}; "
+            f"marginal cost of writing memory ${cost - cold:.2f}"
+        )
+    for role in Role:
+        cc = p.pooled_med(p.costs, Arm.COLD, role)
+        if not cc:
+            continue
+        saving = cc - p.pooled_med(p.costs, Arm.WARM_SEED, role)
+        n = break_even(cost, saving)
+        when = "never" if n is None else f"after {n} warm queries"
+        lines.append(f"  [{role}] break-even {when} (net ${saving:+.2f}/query)")
+    return lines
+
+
 @app.command()
 def aggregate(
     repo: str,
@@ -1393,6 +1451,9 @@ def aggregate(
     if graded:
         print_score_dist(graded, label="\nscore dist")
     verdicts = [v for role in Role if (v := role_verdict(role, pools)) is not None]
+    learn_path = learn_results(repo)
+    learn_rows = load_jsonl(learn_path) if learn_path.exists() else None
+    print("\n".join(ingest_lines(repo, learn_rows, pools)))
     print(f"\nHEADLINE {repo}: " + " | ".join(verdicts))
     if any("LOSES" in v or "INCONCLUSIVE" in v for v in verdicts):
         raise typer.Exit(code=1)
