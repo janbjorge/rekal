@@ -54,169 +54,7 @@ Without `--scope user`, Claude Code registers the server in local scope, which l
 
 The plugin's hooks run rekal through `uvx`, so `uv` must be on your `PATH` even if you installed rekal with pip.
 
-Claude Code's built-in auto memory ([settings](https://code.claude.com/docs/en/settings)) loads its own notes into the context ([context window](https://code.claude.com/docs/en/context-window)), and the agent tends to favor them over rekal. Those notes are a flat file that cannot be searched, deduplicated, or ranked. The plugin cannot turn this setting off for you, because a plugin's settings can only set `agent` and `subagentStatusLine` ([plugins](https://code.claude.com/docs/en/plugins)). If you leave it on, the plugin's `PreToolUse` hooks still steer the agent back to rekal, but every redirect costs a turn.
-
-### What the plugin does
-
-| Hook | What it does |
-|------|--------------|
-| `SessionStart` | Tells the agent that memory lives only in rekal. Injects no memories yet, because there is no prompt to match. |
-| `UserPromptSubmit` | Recalls memories that match your prompt and injects the best hits under `## rekal memory`, plus a one-line title for each match that did not fit. |
-| `PreCompact` | Before an automatic compaction, runs an agent hook that saves durable facts from the conversation. |
-| `SessionEnd` | Starts a detached, headless `claude -p` that saves durable facts from the transcript. It runs with `--restricted` (no shell or web tools, file access limited to the project and the transcript folder, only `memory_build_context` and `memory_store` pre-approved), stops after 25 turns, and counts toward your Claude usage. |
-| `PreToolUse` | Denies reads and writes of `MEMORY.md`, `MEMORIES.md`, and their `.txt` variants, and points the agent to rekal instead. |
-
-The hooks run the released rekal from PyPI with `uvx --from rekal==<version>`, pinned to the version the plugin was released with. uvx caches that environment after the first fetch ([uv tools](https://docs.astral.sh/uv/concepts/tools/)), so later runs need no network. A failed fetch, for example when you are offline on first use, never blocks the session; the hook tries again on the next event. If the database is missing or no memory clears the relevance floor, the hook injects only the directive.
-
-| Skill | What it does |
-|-------|--------------|
-| `/rekal-init` | Scans the codebase and seeds rekal with project knowledge. |
-| `/rekal-save` | Stores durable knowledge from the conversation, updating existing memories instead of adding duplicates. The `PreCompact` and `SessionEnd` hooks run the same procedure. |
-| `/rekal-usage` | Explains when and how to call each rekal tool. |
-| `/rekal-hygiene` | Finds conflicting, duplicate, and stale memories and proposes fixes. |
-
-## Set up Codex CLI, OpenCode, or Cursor
-
-rekal ships hooks only for Claude Code, so with other agents nothing recalls memory automatically. Tell the agent to do it by adding this line to your project's `AGENTS.md`:
-
-```markdown
-Call memory_build_context with your current task before exploring the codebase.
-```
-
-Then register the server with your agent. The examples set `REKAL_PROJECT` to scope memories to one project; leave it out for global memory.
-
-<details>
-<summary>Codex CLI</summary>
-
-Add to `~/.codex/config.toml` ([Codex MCP docs](https://developers.openai.com/codex/mcp)):
-
-```toml
-[mcp_servers.rekal]
-command = "rekal"
-args = ["mcp"]
-
-[mcp_servers.rekal.env]
-REKAL_PROJECT = "my-project"
-```
-
-Codex memories are off by default ([Codex memories](https://developers.openai.com/codex/memories)). If you turned them on, turn them off so the two memory systems do not compete:
-
-```toml
-[features]
-memories = false
-```
-
-</details>
-
-<details>
-<summary>OpenCode</summary>
-
-Add to `opencode.jsonc` in your project root ([OpenCode MCP docs](https://opencode.ai/docs/mcp-servers/)):
-
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "rekal": {
-      "type": "local",
-      "command": ["rekal", "mcp"],
-      "enabled": true,
-      "environment": {
-        "REKAL_PROJECT": "my-project"
-      }
-    }
-  }
-}
-```
-
-OpenCode reads `AGENTS.md` from the project root without extra config ([OpenCode rules](https://opencode.ai/docs/rules/)), and it has no built-in memory to turn off.
-
-</details>
-
-<details>
-<summary>Cursor</summary>
-
-Add to `~/.cursor/mcp.json` for all projects, or to `.cursor/mcp.json` for one project ([Cursor MCP docs](https://cursor.com/docs/mcp)). The Cursor CLI reads the same file, so this sets up both the editor and the CLI ([Cursor CLI MCP docs](https://cursor.com/docs/cli/mcp)).
-
-```json
-{
-  "mcpServers": {
-    "rekal": {
-      "command": "rekal",
-      "args": ["mcp"],
-      "env": {
-        "REKAL_PROJECT": "my-project"
-      }
-    }
-  }
-}
-```
-
-Enable the server in the CLI and check that it loaded:
-
-```bash
-agent mcp enable rekal
-agent mcp list
-```
-
-Cursor has no competing memory to turn off.
-
-</details>
-
-## MCP tools
-
-| Tool | What it does |
-|------|--------------|
-| `memory_build_context` | Searches stored memories with hybrid ranking and drops results below `min_score`; omitted, it uses the configured floor (`min_relevance`, default 0.0625). The floor ignores age, so an old memory that matches the query still comes back. |
-| `memory_store` | Stores one memory with optional tags, scoped to `REKAL_PROJECT` unless the agent passes `project`. Pass `replaces=<old_id>` to update a memory instead of adding a near-duplicate. |
-| `memory_delete` | Deletes a memory by ID. |
-
-The server registers only `memory_build_context` when `REKAL_READONLY=1` is set or when the database file exists but is not writable. In that mode, the memory block the hook injects also points the agent to `rekal recall --query`, so it can recall more from the shell.
-
-## CLI
-
-| Command | What it does |
-|---------|--------------|
-| `rekal mcp` | Runs the stdio MCP server. Your agent starts it. |
-| `rekal recall` | Prints memories in the form the hook injects: the best matches for `--query`, or the most recent ones without it. Also takes `--project`, `--limit`, and `--format json`. |
-| `rekal health` | Prints database stats: total memories, counts per project, and the date range. |
-| `rekal export` | Dumps all memories as JSON. |
-| `rekal prune` | Deletes memories in bulk by project or age. |
-
-`rekal prune` needs at least one filter: `--project NAME`, `--older-than-days N`, or `--before "YYYY-MM-DD HH:MM:SS"` (UTC unless you give an offset). `--before` and `--older-than-days` cannot be combined. Without `--yes` it only reports how many memories match.
-
-The commands read `$REKAL_DB_PATH`, falling back to `~/.rekal/memory.db`. To point `recall`, `health`, `export`, or `prune` at another file, run `rekal --db PATH <command>`.
-
-## Configuration
-
-### Environment variables
-
-| Variable | Default | Effect |
-|----------|---------|--------|
-| `REKAL_DB_PATH` | `~/.rekal/memory.db` | Database file. |
-| `REKAL_PROJECT` | unset | Default project scope for storing and recalling memories. |
-| `REKAL_READONLY` | unset | `1` registers only `memory_build_context`. |
-| `REKAL_MIN_RELEVANCE` | `0.0625` | Relevance floor for hook injection and the default for `memory_build_context`; `0` turns it off. Overrides `min_relevance` in `.rekal/config.yml`. |
-| `FASTEMBED_CACHE_PATH` | `~/.rekal/models` | Embedding model cache. |
-
-In Claude Code, set `REKAL_PROJECT` and `REKAL_DB_PATH` in your shell or in the `env` block of Claude Code's `settings.json`. Values in the MCP server's `env` block reach only the server process. The hooks run as separate processes, so they would read a different database or project than the tools.
-
-### Ranking
-
-rekal reads `.rekal/config.yml` from the working directory, normally your project root, so you can commit ranking settings with the project. Every key is optional, and a missing key keeps its default. The defaults are:
-
-```yaml
-scoring:
-  w_fts: 0.4             # keyword (BM25) weight
-  w_vec: 0.4             # vector similarity weight
-  w_recency: 0.2         # recency weight
-  half_life: 30.0        # days until the recency signal halves; must be above 0
-  min_relevance: 0.0625  # floor for hook injection and memory_build_context; 0 turns it off
-```
-
-If the file does not parse or a value is invalid, rekal ignores the whole file and uses the defaults.
-
-`min_relevance` applies only to the keyword and vector part of the score, so recency cannot lift a weak match into your context. A keyword match counts toward it only when the memory contains every word of the query (common words such as "the" or "yes" are ignored); otherwise only vector similarity counts. When the best match is below the floor, the hook injects no memories. [CALIBRATION.md](https://github.com/janbjorge/rekal/blob/main/benchmarks/CALIBRATION.md) explains how the default was chosen. [docs/scoring.md](https://github.com/janbjorge/rekal/blob/main/docs/scoring.md) is the full ranking reference, with a tuning guide.
+[Claude Code plugin](https://janbjorge.github.io/rekal/claude-code/) explains what each hook and skill does, and why auto memory has to be off. For Codex CLI, OpenCode, or Cursor, see [Other agents](https://janbjorge.github.io/rekal/other-agents/).
 
 ## How it works
 
@@ -236,48 +74,20 @@ Keywords catch exact identifiers that embeddings blur, and embeddings catch para
 
 SQLite runs inside the rekal process, and FTS5 and sqlite-vec search within it, so there is no database server or separate vector database to run. To back up your memory, copy the file. To start over, delete it, and rekal creates a new one on the next run.
 
-[docs/data-model.md](https://github.com/janbjorge/rekal/blob/main/docs/data-model.md) describes the schema and the migration from older versions.
+[Scoring](https://janbjorge.github.io/rekal/scoring/) is the full ranking reference, and [Data model](https://janbjorge.github.io/rekal/data-model/) describes the schema and the migration from older versions.
 
-## Updating
+## Documentation
 
-Upgrade rekal, then restart your agent so it starts the new server:
+The full documentation is at [janbjorge.github.io/rekal](https://janbjorge.github.io/rekal/):
 
-```bash
-uv tool upgrade rekal    # or: pip install -U rekal
-```
+- [Claude Code plugin](https://janbjorge.github.io/rekal/claude-code/): what each hook and skill does.
+- [Other agents](https://janbjorge.github.io/rekal/other-agents/): setup for Codex CLI, OpenCode, and Cursor.
+- [Reference](https://janbjorge.github.io/rekal/reference/): MCP tools, CLI commands, environment variables, and ranking config.
+- [Scoring](https://janbjorge.github.io/rekal/scoring/): how recall ranks memories, with a tuning guide.
+- [Data model](https://janbjorge.github.io/rekal/data-model/): the schema and its migration.
+- [Updating and troubleshooting](https://janbjorge.github.io/rekal/troubleshooting/): upgrades and common problems.
 
-The schema migrates in place on the next start and keeps your memories, so you never run a migration by hand.
-
-Update the Claude Code plugin as well, since its hooks run the rekal version the plugin pins. Third-party marketplaces do not auto-update by default ([auto-updates](https://code.claude.com/docs/en/discover-plugins#configure-auto-updates)), so refresh it by hand:
-
-```bash
-claude plugin marketplace update rekal
-claude plugin install rekal-skills@rekal
-```
-
-If hooks or skills are still missing afterwards, Claude Code is serving a stale plugin cache. Clear it, restart Claude Code, and install the plugin again ([common issues](https://code.claude.com/docs/en/discover-plugins#common-issues)):
-
-```bash
-rm -rf ~/.claude/plugins/cache
-```
-
-## Troubleshooting
-
-### The agent still writes to MEMORY.md
-
-Check that `autoMemoryEnabled` is `false` in `~/.claude/settings.json`, and that `claude plugin list` shows `rekal-skills`.
-
-### No memories show up in Claude Code
-
-Memories arrive with your first prompt, not at session start, and only when one clears the relevance floor. Run `rekal recall --query "<your prompt>"` to see what the hook would inject; add `--project <name>` if `REKAL_PROJECT` is set in Claude Code's `settings.json` rather than in your shell, since without it the search misses project memories. If that prints memories but the session gets none, check that `uv` is on the `PATH` that Claude Code's hooks see, and that `REKAL_PROJECT` and `REKAL_DB_PATH` are set where the hooks can read them (see [Environment variables](#environment-variables)).
-
-### Memories are not stored
-
-`claude mcp list` should show `rekal`. If it does not, run the `claude mcp add` command from [Set up Claude Code](#set-up-claude-code) again.
-
-### Hooks or skills are missing after a plugin update
-
-Clear the plugin cache as described in [Updating](#updating).
+For LLMs, [llms.txt](https://janbjorge.github.io/rekal/llms.txt) indexes every page as plain Markdown, and [llms-full.txt](https://janbjorge.github.io/rekal/llms-full.txt) holds them all in one file.
 
 ## Contributing
 

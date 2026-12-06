@@ -39,6 +39,10 @@ dependencies = [
 [project.scripts]
 rekal = "rekal.__main__:main"
 
+[project.urls]
+Documentation = "https://janbjorge.github.io/rekal/"
+Repository = "https://github.com/janbjorge/rekal"
+
 [tool.hatch.version]
 source = "vcs"
 
@@ -105,4 +109,7 @@ dev = [
     "pytest-cov>=7.1.0,<8",
     "ruff>=0.16.1,<0.17",
     "ty>=0.0.65,<0.1",
+]
+docs = [
+    "zensical>=0.1.5,<0.2",
 ]

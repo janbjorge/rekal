@@ -251,7 +251,7 @@ Set team-wide defaults in `.rekal/config.yml` (committed).
   no vector credit, so a partial FTS hit on it never passes a nonzero floor.
   0.0625 equals the old 0.25 hybrid cut for a brand-new memory, but
   old memories no longer fall out. Harmful and useful recalls overlapped in
-  calibration, so the floor is deliberately low. See [`benchmarks/CALIBRATION.md`](../benchmarks/CALIBRATION.md).
+  calibration, so the floor is deliberately low. See [`benchmarks/CALIBRATION.md`](https://github.com/janbjorge/rekal/blob/main/benchmarks/CALIBRATION.md).
   An agent can pass `min_score=0` to `memory_build_context` to see
   everything, scores included.
 - **Replaced rows never appear.** `memory_store(replaces=<old_id>)`

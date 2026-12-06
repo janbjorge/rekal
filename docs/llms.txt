@@ -1,0 +1,21 @@
+# rekal
+
+> Long-term memory for AI coding agents, stored in one SQLite file on your machine. rekal is an MCP server with three tools (`memory_build_context`, `memory_store`, `memory_delete`). Each recall blends BM25 keyword match, vector similarity, and recency into one score. Embeddings are computed locally, so it needs no cloud service or API key.
+
+Every page below is plain Markdown. [llms-full.txt](https://janbjorge.github.io/rekal/llms-full.txt) holds all of them in one file.
+
+## Docs
+
+- [Get started](https://janbjorge.github.io/rekal/index.md): what rekal is, install, Claude Code setup, and how it works
+- [Claude Code plugin](https://janbjorge.github.io/rekal/claude-code.md): what each hook and skill does, and why auto memory has to be off
+- [Other agents](https://janbjorge.github.io/rekal/other-agents.md): setup for Codex CLI, OpenCode, and Cursor
+- [Reference](https://janbjorge.github.io/rekal/reference.md): MCP tools, CLI commands, environment variables, and ranking config
+- [Scoring](https://janbjorge.github.io/rekal/scoring.md): how recall ranks memories, with a tuning guide
+- [Data model](https://janbjorge.github.io/rekal/data-model.md): the SQLite schema and its migration
+- [Updating and troubleshooting](https://janbjorge.github.io/rekal/troubleshooting.md): upgrades and common problems
+
+## Optional
+
+- [Benchmark](https://raw.githubusercontent.com/janbjorge/rekal/main/benchmarks/README.md): the token-savings benchmark and how to run it
+- [Calibration](https://raw.githubusercontent.com/janbjorge/rekal/main/benchmarks/CALIBRATION.md): how the default relevance floor was chosen
+- [AGENTS.md](https://raw.githubusercontent.com/janbjorge/rekal/main/AGENTS.md): architecture, code rules, and CI checks for contributors

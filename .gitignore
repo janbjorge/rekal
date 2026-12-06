@@ -22,6 +22,9 @@ venv/
 htmlcov/
 coverage.xml
 
+# Docs build
+site/
+
 # Type checkers
 .ty_cache/
 .mypy_cache/

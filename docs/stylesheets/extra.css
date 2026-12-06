@@ -1,0 +1,4 @@
+/* Keep command and tool names in a table's first column on one line. */
+.md-typeset td:first-child code {
+  white-space: nowrap;
+}
